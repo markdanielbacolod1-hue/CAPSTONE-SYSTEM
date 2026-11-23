@@ -24,10 +24,7 @@ export function Archive({
   // Public browsing filters by category; review views filter by submission status and visibility.
   const filters =
     visibility === "public"
-      ? [
-          "All",
-          ...categories.filter((category) => category.active).map((category) => category.name),
-        ]
+      ? ["All", "Northern Samar Culinary Recipes", "Pastries Recipes", "Drink Recipes"]
       : ["All", "Pending", "Approved", "Rejected", "Inactive"];
   const filtered = useMemo(
     () =>
@@ -66,22 +63,22 @@ export function Archive({
         </div>
       </div>
 
-      <div
-        className="mb-5 flex flex-wrap gap-2"
-        role="group"
-        aria-label={visibility === "public" ? "Recipe category filter" : "Recipe status filter"}
-      >
-        {filters.map((item) => (
-          <button
-            key={item}
-            onClick={() => setFilter(item)}
-            aria-pressed={filter === item}
-            className={`rounded-full border border-[#f57696] px-4 py-1.5 text-sm font-bold ${filter === item ? "bg-[#fbd2dd]" : "bg-white"}`}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
+      <label className="mb-5 flex w-fit max-w-full flex-col gap-1 text-sm font-bold">
+        {visibility === "public" ? "Recipe category" : "Recipe status"}
+        <select
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          style={{ width: `${Math.min(Math.max(filter.length + 7, 8), 42)}ch` }}
+          className="rounded-xl border-2 border-black bg-white px-4 py-2 shadow-[3px_3px_0_#f57696]"
+          aria-label={visibility === "public" ? "Recipe category filter" : "Recipe status filter"}
+        >
+          {filters.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {archiveError && (
         <div className="mb-5 rounded-xl border-2 border-red-300 bg-red-50 p-4 text-sm text-red-700">
