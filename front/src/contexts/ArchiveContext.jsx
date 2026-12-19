@@ -63,8 +63,9 @@ export function ArchiveProvider({ children }) {
       current.map((recipe) => (recipe.id === recipeId ? updater(recipe) : recipe)),
     );
   }, []);
-  const signIn = useCallback(async (identifier, password) => {
-    const data = await authApi.login(identifier, password);
+  const signIn = useCallback(async (identifier, password, portalRole) => {
+    const data = await authApi.login(identifier, password, portalRole);
+    const { student } = await authApi.me();
     const roleMap = { Student: "student", Faculty: "faculty", Admin: "admin", CommunityMember: "member" };
     const user = data.user;
     const nextSession = {
@@ -73,6 +74,7 @@ export function ArchiveProvider({ children }) {
       userId: user.UserID,
       username: user.Username,
       email: user.Email,
+      student,
     };
     setSession(nextSession);
     return nextSession;

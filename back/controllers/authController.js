@@ -17,10 +17,19 @@ exports.register=asyncHandler(async(req,res)=>{
   }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 });
 exports.login=asyncHandler(async(req,res)=>{
-  const {identifier,password}=req.body;
+  const {identifier,password,portalRole}=req.body;
   if(!identifier||!password) return res.status(400).json({message:"Username/email and password are required."});
   const [rows]=await pool.execute("SELECT UserID,Username,Password,FullName,Email,Role FROM `user` WHERE Username=? OR Email=? LIMIT 1",[identifier,identifier]);
   if(!rows.length||!(await bcrypt.compare(password,rows[0].Password))) return res.status(401).json({message:"Invalid credentials."});
+  const portalRoles={
+    student:"Student",
+    faculty:"Faculty",
+    admin:"Admin",
+    member:"CommunityMember",
+  };
+  if(portalRole && (!portalRoles[portalRole] || rows[0].Role!==portalRoles[portalRole])){
+    return res.status(403).json({message:`This account cannot log in to the ${portalRole} portal.`});
+  }
   const u=rows[0], token=jwt.sign({userId:u.UserID},process.env.JWT_SECRET,{expiresIn:process.env.JWT_EXPIRES_IN||"8h"});
   delete u.Password;
   res.json({token,user:u});

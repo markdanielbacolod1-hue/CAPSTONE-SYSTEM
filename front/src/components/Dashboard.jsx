@@ -32,6 +32,10 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
   const mine = recipes.filter((recipe) => recipe.student === myName);
   const saved = recipes.filter((recipe) => recipe.savedBy.includes(myName) && canView(recipe));
   const liked = recipes.filter((recipe) => recipe.likedBy.includes(myName) && canView(recipe));
+  const now = new Date();
+  const isFirstSemester = now.getMonth() >= 8;
+  const schoolYearStart = isFirstSemester ? now.getFullYear() : now.getFullYear() - 1;
+  const academicSubtitle = `SY ${schoolYearStart}–${schoolYearStart + 1} · ${session?.student?.Course ?? "BSHM"} ${session?.student?.YearLevel ?? "—"} · ${isFirstSemester ? "First" : "Second"} Semester`;
   const heading = admin
     ? "System administration"
     : student
@@ -49,7 +53,7 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
   const subtitle = admin
     ? "Maintain system access, academic roles, recipe categories, and activity records."
     : student
-      ? "AY 2024–2025 · BSHM 3A · Second semester"
+      ? academicSubtitle
       : member
         ? "You can browse, like, save, and comment. Only enrolled students can post recipes."
         : "Review, grade, and archive student culinary work.";

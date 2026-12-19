@@ -104,7 +104,7 @@ export function IngredientRows({ rows, onChange, onAdd }) {
                 type="button"
                 onClick={() => onChange(rows.filter((entry) => entry.key !== row.key))}
                 disabled={rows.length === 1}
-                className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-lg border-2 border-black text-xs font-black transition-colors duration-150 ease-out hover:bg-[#ffe0e0] disabled:cursor-not-allowed disabled:opacity-30 sm:col-span-1 sm:w-10"
+                className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-lg border-2 border-black text-xs font-black transition-colors duration-150 ease-out hover:bg-[#fc0303] disabled:cursor-not-allowed disabled:opacity-30 sm:col-span-1 sm:w-10"
                 aria-label={`Remove ingredient ${index + 1}`}
               >
                 <Trash2Icon size={15} />
@@ -118,7 +118,7 @@ export function IngredientRows({ rows, onChange, onAdd }) {
       <button
         type="button"
         onClick={onAdd}
-        className="mt-3 flex items-center gap-2 rounded-xl border-2 border-dashed border-black px-4 py-2 text-sm font-black transition-colors duration-150 ease-out hover:bg-[#fff4f7]"
+        className="mt-3 flex items-center gap-2 rounded-xl border-2 border-dashed border-black px-4 py-2 text-sm font-black transition-colors duration-150 ease-out hover:bg-[#fff4f4]"
       >
         <PlusIcon size={16} />
         Add ingredient

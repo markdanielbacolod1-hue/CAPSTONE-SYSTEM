@@ -3,6 +3,7 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 export function getToken() {
   return localStorage.getItem("culinary_token");
 }
+
 export function getStoredUser() {
   try {
     return JSON.parse(localStorage.getItem("culinary_user") || "null");
@@ -10,14 +11,17 @@ export function getStoredUser() {
     return null;
   }
 }
+
 export function setSession(token, user) {
   localStorage.setItem("culinary_token", token);
   localStorage.setItem("culinary_user", JSON.stringify(user));
 }
+
 export function clearSession() {
   localStorage.removeItem("culinary_token");
   localStorage.removeItem("culinary_user");
 }
+
 export async function api(path, { method = "GET", body, headers = {} } = {}) {
   const token = getToken();
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -34,11 +38,12 @@ export async function api(path, { method = "GET", body, headers = {} } = {}) {
   if (!response.ok) throw new Error(data.message || `Request failed (${response.status})`);
   return data;
 }
+
 export const authApi = {
-  async login(identifier, password) {
+  async login(identifier, password, portalRole) {
     const data = await api("/auth/login", {
       method: "POST",
-      body: { identifier, password },
+      body: { identifier, password, portalRole },
     });
     setSession(data.token, data.user);
     return data;

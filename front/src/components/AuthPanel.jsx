@@ -114,7 +114,7 @@ export function AuthPanel({ onClose, onComplete, busy = false }) {
             <>
               <label className="input-wrap"><input required value={form.studentNumber} onChange={update("studentNumber")} placeholder="Student number" /></label>
               <label className="input-wrap"><input required value={form.course} onChange={update("course")} placeholder="Course (e.g. BSHM)" /></label>
-              <label className="input-wrap"><input required type="number" min="1" max="5" value={form.yearLevel} onChange={update("yearLevel")} placeholder="Year level (1–5)" /></label>
+              <label className="input-wrap"><input required type="number" min="1" max="4" value={form.yearLevel} onChange={update("yearLevel")} placeholder="Year level (1–4)" /></label>
             </>
           )}
           {mode === "login" && (

@@ -101,7 +101,7 @@ function IconButton({ label, disabled, onClick, danger = false, children }) {
       disabled={disabled}
       aria-label={label}
       title={label}
-      className={`grid h-7 w-7 place-items-center rounded-md border-2 border-black bg-white transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-30 ${danger ? "hover:bg-[#ffe0e0]" : "hover:bg-[#fff4f7]"}`}
+      className={`grid h-7 w-7 place-items-center rounded-md border-2 border-black transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-30 ${danger ? "bg-white text-black hover:bg-red-600" : "bg-white hover:bg-[#fff4f7]"}`}
     >
       {children}
     </button>

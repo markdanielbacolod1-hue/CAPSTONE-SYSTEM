@@ -54,9 +54,9 @@ function AppShell() {
           yearLevel: payload.yearLevel,
         });
         // Registration succeeds first; the user then signs in with the same credentials.
-        await signIn(payload.email, payload.password);
+        await signIn(payload.email, payload.password, payload.role);
       } else {
-        await signIn(payload.identifier, payload.password);
+        await signIn(payload.identifier, payload.password, payload.role);
       }
       const nextRole = payload.role;
       setAuthOpen(false);
