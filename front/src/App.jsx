@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowRightIcon,
   BookOpenIcon,
@@ -23,7 +23,13 @@ export default function App() {
 }
 function AppShell() {
   const { session, recipes, signIn, signUp, signOut, refreshArchive, fetchRecipe } = useArchive();
-  const [view, setView] = useState("home");
+  const isBrowserReload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+  const [view, setView] = useState(() => {
+    const savedView = isBrowserReload ? sessionStorage.getItem("culinary_view") : null;
+    return ["home", "archive", "student", "faculty", "admin", "member"].includes(savedView)
+      ? savedView
+      : "home";
+  });
   const [authOpen, setAuthOpen] = useState(false);
   const [openRecipe, setOpenRecipe] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -39,6 +45,9 @@ function AppShell() {
     }
   };
   const [authBusy, setAuthBusy] = useState(false);
+  useEffect(() => {
+    sessionStorage.setItem("culinary_view", view);
+  }, [view]);
   const completeAuth = async (payload) => {
     setAuthBusy(true);
     try {

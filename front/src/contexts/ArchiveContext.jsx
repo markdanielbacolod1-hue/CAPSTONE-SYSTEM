@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { checkDuplicate } from "../lib/duplicates";
-import { api, authApi, getStoredUser, getToken } from "../lib/api";
+import { api, authApi, clearSession, getStoredUser, getToken } from "../lib/api";
 const displayNames = {
   student: "Maria Santos",
   faculty: "Jero Rey Sosa",
@@ -26,7 +26,9 @@ const today = () =>
 const nextNumber = (rows) => rows.reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
 const normalise = (text) => text.trim().toLowerCase().replace(/\s+/g, " ");
 export function ArchiveProvider({ children }) {
+  const isBrowserReload = performance.getEntriesByType("navigation")[0]?.type === "reload";
   const [session, setSession] = useState(() => {
+    if (!isBrowserReload) return null;
     const user = getStoredUser();
     if (!getToken() || !user) return null;
     const roleMap = { Student: "student", Faculty: "faculty", Admin: "admin", CommunityMember: "member" };
@@ -80,10 +82,34 @@ export function ArchiveProvider({ children }) {
     return nextSession;
   }, []);
   const signUp = useCallback(async (payload) => authApi.register(payload), []);
-  const signOut = useCallback(() => {
-    authApi.logout();
+  const signOut = useCallback(async () => {
+    await authApi.logout();
     setSession(null);
   }, []);
+  React.useEffect(() => {
+    if (!isBrowserReload) {
+      clearSession();
+      return;
+    }
+    if (!getToken()) return;
+    let active = true;
+    authApi.me().then(({ user, student }) => {
+      if (!active) return;
+      const roleMap = { Student: "student", Faculty: "faculty", Admin: "admin", CommunityMember: "member" };
+      setSession({
+        role: roleMap[user.Role] || "student",
+        name: user.FullName,
+        userId: user.UserID,
+        username: user.Username,
+        email: user.Email,
+        student,
+      });
+    }).catch(() => {
+      clearSession();
+      if (active) setSession(null);
+    });
+    return () => { active = false; };
+  }, [isBrowserReload]);
   const toAssetUrl = useCallback((value) => {
     if (!value) return "";
     if (/^https?:\/\//i.test(String(value))) return value;
@@ -157,26 +183,6 @@ export function ArchiveProvider({ children }) {
   React.useEffect(() => {
     refreshArchive();
   }, [refreshArchive, session?.userId]);
-  React.useEffect(() => {
-    if (!getToken()) return;
-    let active = true;
-    authApi.me().then(({ user, student }) => {
-      if (!active) return;
-      const roleMap = { Student: "student", Faculty: "faculty", Admin: "admin", CommunityMember: "member" };
-      setSession({
-        role: roleMap[user.Role] || "student",
-        name: user.FullName,
-        userId: user.UserID,
-        username: user.Username,
-        email: user.Email,
-        student,
-      });
-    }).catch(() => {
-      authApi.logout();
-      if (active) setSession(null);
-    });
-    return () => { active = false; };
-  }, []);
   /* ---------- relationship selectors ---------- */
   const categoryName = useCallback(
     (categoryId) =>
@@ -316,6 +322,7 @@ export function ArchiveProvider({ children }) {
     await refreshArchive();
   }, [refreshArchive, session]);
   const fetchUsers = useCallback(async () => api("/users"), []);
+  const createUser = useCallback(async (payload) => api("/users", { method: "POST", body: payload }), []);
   const fetchActivityLogs = useCallback(async () => {
     const rows = await api("/activity-logs");
     setActivityLogs(rows);
@@ -402,6 +409,7 @@ export function ArchiveProvider({ children }) {
       signUp,
       signOut,
       fetchUsers,
+      createUser,
       updateUser,
       fetchActivityLogs,
       activityLogs,
@@ -435,6 +443,7 @@ export function ArchiveProvider({ children }) {
       refreshArchive,
       fetchRecipe,
       fetchUsers,
+      createUser,
       updateUser,
       fetchActivityLogs,
       activityLogs,

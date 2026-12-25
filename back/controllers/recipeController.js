@@ -1,4 +1,4 @@
-const pool=require("../config/database"), asyncHandler=require("../utils/asyncHandler");
+const pool=require("../config/database"), asyncHandler=require("../utils/asyncHandler"), audit=require("../utils/audit");
 const path=require("path");
 const fields=`r.RecipeID AS id,r.Title AS title,r.Description AS description,r.CategoryID AS categoryId,
  c.CategoryName AS categoryName,r.SubmittedBy AS submittedBy,u.FullName AS student,
@@ -58,6 +58,7 @@ exports.create=asyncHandler(async(req,res)=>{
   for(let i=0;i<st.length;i++){if(st[i].instruction?.trim())await conn.execute("INSERT INTO recipe_step(RecipeID,StepNumber,Instruction) VALUES(?,?,?)",[recipeId,i+1,st[i].instruction.trim()]);}
   if(originalRecipeId) await conn.execute("INSERT INTO recipe_duplication_log(source_recipe_id,new_recipe_id,copied_by,override_reason) VALUES(?,?,?,?)",[originalRecipeId,recipeId,req.user.UserID,"Submitted as a revision."]);
   await conn.commit();
+    await audit(req.user.UserID,"CREATE","Recipe",recipeId,`Submitted recipe: ${title.trim()}`);
   res.status(201).json({message:"Recipe submitted for faculty review.",recipe:await details(recipeId)});
  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 });
@@ -73,6 +74,7 @@ exports.update=asyncHandler(async(req,res)=>{
  if(!sets.length)return res.status(400).json({message:"No changes supplied."});
  sets.push("is_edited=1","last_edited_by=?","last_edited_at=NOW()");args.push(req.user.UserID,id);
  await pool.execute(`UPDATE recipe SET ${sets.join(",")} WHERE RecipeID=?`,args);
+ await audit(req.user.UserID,"UPDATE","Recipe",id,"Updated recipe details.");
  res.json({message:"Recipe updated.",recipe:await details(id)});
 });
 exports.review=asyncHandler(async(req,res)=>{
@@ -80,15 +82,18 @@ exports.review=asyncHandler(async(req,res)=>{
  if(!["Pending","Approved","Rejected"].includes(status))return res.status(400).json({message:"Invalid recipe status."});
  const [r]=await pool.execute("UPDATE recipe SET Status=?,ReviewedBy=?,DateReviewed=NOW(),Remarks=? WHERE RecipeID=?",[status,req.user.UserID,remarks||null,req.params.id]);
  if(!r.affectedRows)return res.status(404).json({message:"Recipe not found."});
+ await audit(req.user.UserID,"REVIEW","Recipe",req.params.id,`Changed recipe status to ${status}.`);
  res.json({message:`Recipe ${status.toLowerCase()}.`});
 });
 exports.setActive=asyncHandler(async(req,res)=>{
  const [r]=await pool.execute("UPDATE recipe SET is_active=? WHERE RecipeID=?",[req.body.active?1:0,req.params.id]);
  if(!r.affectedRows)return res.status(404).json({message:"Recipe not found."});
+ await audit(req.user.UserID,"VISIBILITY","Recipe",req.params.id,`Set recipe visibility to ${req.body.active?"active":"inactive"}.`);
  res.json({message:"Recipe visibility updated."});
 });
 exports.remove=asyncHandler(async(req,res)=>{
  const [r]=await pool.execute("DELETE FROM recipe WHERE RecipeID=?",[req.params.id]);
  if(!r.affectedRows)return res.status(404).json({message:"Recipe not found."});
+ await audit(req.user.UserID,"DELETE","Recipe",req.params.id,"Deleted recipe.");
  res.json({message:"Recipe deleted."});
 });

@@ -1,25 +1,27 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export function getToken() {
-  return localStorage.getItem("culinary_token");
+  return sessionStorage.getItem("culinary_token");
 }
 
 export function getStoredUser() {
   try {
-    return JSON.parse(localStorage.getItem("culinary_user") || "null");
+    return JSON.parse(sessionStorage.getItem("culinary_user") || "null");
   } catch {
     return null;
   }
 }
 
 export function setSession(token, user) {
-  localStorage.setItem("culinary_token", token);
-  localStorage.setItem("culinary_user", JSON.stringify(user));
+  sessionStorage.setItem("culinary_token", token);
+  sessionStorage.setItem("culinary_user", JSON.stringify(user));
 }
 
 export function clearSession() {
   localStorage.removeItem("culinary_token");
   localStorage.removeItem("culinary_user");
+  sessionStorage.removeItem("culinary_token");
+  sessionStorage.removeItem("culinary_user");
 }
 
 export async function api(path, { method = "GET", body, headers = {} } = {}) {
@@ -54,5 +56,13 @@ export const authApi = {
   me() {
     return api("/auth/me");
   },
-  logout: clearSession,
+  async logout() {
+    try {
+      await api("/auth/logout", { method: "POST" });
+    } catch {
+      // Local sign-out should still work if the API is unavailable.
+    } finally {
+      clearSession();
+    }
+  },
 };

@@ -23,7 +23,11 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
   const { recipes, session, events, canView, categories, ingredientCategories, ingredients } =
     useArchive();
   const nav = getNavigation(role);
-  const [tab, setTab] = useState(nav[0].id);
+  const isBrowserReload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+  const [tab, setTab] = useState(() => {
+    const savedTab = isBrowserReload ? sessionStorage.getItem(`culinary_dashboard_tab_${role}`) : null;
+    return nav.some((item) => item.id === savedTab) ? savedTab : nav[0].id;
+  });
   const [notice, setNotice] = useState("");
   const student = role === "student";
   const admin = role === "admin";
@@ -36,6 +40,9 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
   const isFirstSemester = now.getMonth() >= 8;
   const schoolYearStart = isFirstSemester ? now.getFullYear() : now.getFullYear() - 1;
   const academicSubtitle = `SY ${schoolYearStart}–${schoolYearStart + 1} · ${session?.student?.Course ?? "BSHM"} ${session?.student?.YearLevel ?? "—"} · ${isFirstSemester ? "First" : "Second"} Semester`;
+  useEffect(() => {
+    sessionStorage.setItem(`culinary_dashboard_tab_${role}`, tab);
+  }, [role, tab]);
   const heading = admin
     ? "System administration"
     : student
@@ -460,11 +467,13 @@ function DuplicationLogTable({ onOpenRecipe }) {
   );
 }
 function UserManagement({ onUpdate }) {
-  const { fetchUsers, updateUser } = useArchive();
+  const { fetchUsers, createUser, updateUser } = useArchive();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState({});
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [newUser, setNewUser] = useState({ username: "", password: "", fullName: "", email: "", role: "Student", studentNumber: "", yearLevel: "" });
   const [error, setError] = useState("");
   const load = async () => {
     setLoading(true);
@@ -480,6 +489,21 @@ function UserManagement({ onUpdate }) {
     }
   };
   useEffect(() => { load(); }, []);
+  const createAccount = async (event) => {
+    event.preventDefault();
+    setCreating(true);
+    setError("");
+    try {
+      await createUser(newUser);
+      onUpdate?.(`Created ${newUser.role} account for ${newUser.fullName}.`);
+      setNewUser({ username: "", password: "", fullName: "", email: "", role: "Student", studentNumber: "", yearLevel: "" });
+      await load();
+    } catch (err) {
+      setError(err.message || "Unable to create user account.");
+    } finally {
+      setCreating(false);
+    }
+  };
   const saveRole = async (user) => {
     setSavingId(user.id);
     setError("");
@@ -503,6 +527,21 @@ function UserManagement({ onUpdate }) {
         <button onClick={load} className="rounded-lg border-2 border-black px-3 py-2 text-sm font-bold">Refresh</button>
       </div>
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p>}
+      <form onSubmit={createAccount} className="mt-5 border-y border-[#fbd2dd] py-5">
+        <h3 className="mb-4 text-base font-black">Create account</h3>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="grid gap-1 text-sm font-bold">Full name<input required value={newUser.fullName} onChange={(event) => setNewUser((current) => ({ ...current, fullName: event.target.value }))} className="rounded-lg border-2 border-[#f57696] px-3 py-2 font-normal" autoComplete="name" /></label>
+          <label className="grid gap-1 text-sm font-bold">Username<input required value={newUser.username} onChange={(event) => setNewUser((current) => ({ ...current, username: event.target.value }))} className="rounded-lg border-2 border-[#f57696] px-3 py-2 font-normal" autoComplete="username" /></label>
+          <label className="grid gap-1 text-sm font-bold">Email<input required type="email" value={newUser.email} onChange={(event) => setNewUser((current) => ({ ...current, email: event.target.value }))} className="rounded-lg border-2 border-[#f57696] px-3 py-2 font-normal" autoComplete="email" /></label>
+          <label className="grid gap-1 text-sm font-bold">Temporary password<input required type="password" minLength={8} value={newUser.password} onChange={(event) => setNewUser((current) => ({ ...current, password: event.target.value }))} className="rounded-lg border-2 border-[#f57696] px-3 py-2 font-normal" autoComplete="new-password" /></label>
+          <label className="grid gap-1 text-sm font-bold">Account type<select value={newUser.role} onChange={(event) => setNewUser((current) => ({ ...current, role: event.target.value }))} className="rounded-lg border-2 border-[#f57696] bg-white px-3 py-2"><option value="Student">Student</option><option value="CommunityMember">Community Member</option><option value="Faculty">Faculty</option></select></label>
+          {newUser.role === "Student" && <>
+            <label className="grid gap-1 text-sm font-bold">Student number<input required value={newUser.studentNumber} onChange={(event) => setNewUser((current) => ({ ...current, studentNumber: event.target.value }))} className="rounded-lg border-2 border-[#f57696] px-3 py-2 font-normal" /></label>
+            <label className="grid gap-1 text-sm font-bold">Year level<input required value={newUser.yearLevel} onChange={(event) => setNewUser((current) => ({ ...current, yearLevel: event.target.value }))} className="rounded-lg border-2 border-[#f57696] px-3 py-2 font-normal" /></label>
+          </>}
+        </div>
+        <button type="submit" disabled={creating} className="mt-4 rounded-lg bg-black px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{creating ? "Creating..." : "Create account"}</button>
+      </form>
       {loading ? <p className="mt-5 text-sm font-bold">Loading user accounts...</p> : (
         <div className="mt-5 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
