@@ -28,6 +28,7 @@ export function StatusChips({ recipe, compact = false }) {
           >
             {recipe.active ? "Active" : "Inactive"}
           </span>
+          <span className="rounded-full border border-black px-2 py-1">{recipe.visibility}</span>
         </>
       )}
       {recipe.version > 1 && (

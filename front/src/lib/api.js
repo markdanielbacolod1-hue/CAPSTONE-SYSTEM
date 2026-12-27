@@ -41,6 +41,18 @@ export async function api(path, { method = "GET", body, headers = {} } = {}) {
   return data;
 }
 
+export async function apiBlob(path) {
+  const token = getToken();
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || `Request failed (${response.status})`);
+  }
+  return response.blob();
+}
+
 export const authApi = {
   async login(identifier, password, portalRole) {
     const data = await api("/auth/login", {

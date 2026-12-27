@@ -110,22 +110,16 @@ export function ArchiveProvider({ children }) {
     });
     return () => { active = false; };
   }, [isBrowserReload]);
-  const toAssetUrl = useCallback((value) => {
-    if (!value) return "";
-    if (/^https?:\/\//i.test(String(value))) return value;
-    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-    const origin = apiUrl.replace(/\/api\/?$/, "");
-    return `${origin}/${String(value).replace(/^\/+/, "")}`;
-  }, []);
   const mapRecipe = useCallback((row) => ({
     ...row,
     id: Number(row.id),
+    submittedBy: Number(row.submittedBy),
     categoryId: Number(row.categoryId),
+    assignedFacultyId: row.assignedFacultyId == null ? null : Number(row.assignedFacultyId),
     prepTime: Number(row.prepTime || 0),
     cookTime: Number(row.cookTime || 0),
     totalDuration: Number(row.totalDuration || 0),
-    dishPhoto: toAssetUrl(row.dishPhoto),
-    pdfFile: toAssetUrl(row.pdfFile),
+    subjectOnly: Boolean(row.subjectOnly),
     pdfName: row.pdfFile ? String(row.pdfFile).split("/").pop() : "",
     submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : "",
     active: Boolean(row.active),
@@ -143,31 +137,49 @@ export function ArchiveProvider({ children }) {
     steps: (row.steps || []).map((item) => ({
       ...item, id: Number(item.id), stepNumber: Number(item.stepNumber),
     })),
-  }), [toAssetUrl]);
+  }), []);
   const refreshArchive = useCallback(async () => {
     setArchiveLoading(true);
     setArchiveError("");
-    try {
-      const [recipeRows, categoryRows, ingredientRows, ingredientCategoryRows] = await Promise.all([
-        api("/recipes"),
-        api("/categories"),
-        api("/ingredients"),
-        api("/ingredients/categories/list"),
-      ]);
-      setRecipes(recipeRows.map(mapRecipe));
-      setCategories(categoryRows.map((row) => ({ ...row, id: Number(row.id), active: true })));
-      setIngredients(ingredientRows.map((row) => ({
+    const results = await Promise.allSettled([
+      api("/recipes"),
+      api("/categories"),
+      api("/ingredients"),
+      api("/ingredients/categories/list"),
+    ]);
+    const [recipeResult, categoryResult, ingredientResult, ingredientCategoryResult] = results;
+    const errors = [];
+    if (recipeResult.status === "fulfilled") {
+      setRecipes(recipeResult.value.map(mapRecipe));
+    } else {
+      setRecipes([]);
+      errors.push(`Recipes: ${recipeResult.reason?.message || "Unable to load recipes."}`);
+    }
+    if (categoryResult.status === "fulfilled") {
+      setCategories(categoryResult.value.map((row) => ({ ...row, id: Number(row.id), active: true })));
+    } else {
+      setCategories([]);
+      errors.push(`Categories: ${categoryResult.reason?.message || "Unable to load categories."}`);
+    }
+    if (ingredientResult.status === "fulfilled") {
+      setIngredients(ingredientResult.value.map((row) => ({
         ...row, id: Number(row.id),
         ingredientCategoryId: row.categoryId == null ? 1 : Number(row.categoryId),
       })));
-      setIngredientCategories(ingredientCategoryRows.map((row) => ({ ...row, id: Number(row.id) })));
-    } catch (error) {
-      setRecipes([]);
-      setCategories([]);
-      setArchiveError(error.message || "Unable to load archive data from the database.");
-    } finally {
-      setArchiveLoading(false);
+    } else {
+      setIngredients([]);
+      errors.push(`Ingredients: ${ingredientResult.reason?.message || "Unable to load ingredients."}`);
     }
+    if (ingredientCategoryResult.status === "fulfilled") {
+      setIngredientCategories(ingredientCategoryResult.value.map((row) => ({ ...row, id: Number(row.id) })));
+    } else {
+      setIngredientCategories([]);
+      errors.push(
+        `Ingredient categories: ${ingredientCategoryResult.reason?.message || "Unable to load ingredient categories."}`,
+      );
+    }
+    setArchiveError(errors.join(" "));
+    setArchiveLoading(false);
   }, [mapRecipe]);
   const fetchRecipe = useCallback(async (recipeId) => {
     const row = await api(`/recipes/${recipeId}`);
@@ -224,13 +236,21 @@ export function ArchiveProvider({ children }) {
     [getRecipeIngredients],
   );
   /* ---------- visibility ---------- */
-  const isPublic = useCallback((recipe) => recipe.status === "Approved" && recipe.active, []);
+  const isPublic = useCallback(
+    (recipe) => recipe.status === "Approved" && recipe.active && recipe.visibility === "Public",
+    [],
+  );
   const moderate = session?.role === "faculty" || session?.role === "admin";
   const canSeeReview = useCallback(
-    (recipe) =>
-      Boolean(
-        session && (moderate || (session.role === "student" && recipe.student === session.name)),
-      ),
+    (recipe) => {
+      if (!session) return false;
+      const isOwner = Number(recipe.submittedBy) === Number(session.userId);
+      const isAssignedFaculty =
+        session.role === "faculty" &&
+        Number(recipe.assignedFacultyId) === Number(session.userId);
+      if (isOwner || isAssignedFaculty) return true;
+      return recipe.visibility !== "Private" && moderate;
+    },
     [moderate, session],
   );
   const canView = useCallback(
@@ -321,6 +341,13 @@ export function ArchiveProvider({ children }) {
     });
     await refreshArchive();
   }, [refreshArchive, session]);
+  const setRecipeVisibility = useCallback(async (recipeId, visibility) => {
+    await api(`/recipes/${recipeId}/visibility`, {
+      method: "PATCH",
+      body: { visibility },
+    });
+    await refreshArchive();
+  }, [refreshArchive]);
   const fetchUsers = useCallback(async () => api("/users"), []);
   const createUser = useCallback(async (payload) => api("/users", { method: "POST", body: payload }), []);
   const fetchActivityLogs = useCallback(async () => {
@@ -365,6 +392,10 @@ export function ArchiveProvider({ children }) {
     form.append("categoryId", String(input.categoryId));
     form.append("prepTime", String(input.prepTime || 0));
     form.append("cookTime", String(input.cookTime || 0));
+    form.append("submissionType", input.submissionType || "Public");
+    if (input.submissionType === "Subject") {
+      form.append("facultyName", input.facultyName.trim());
+    }
     form.append("ingredients", JSON.stringify(input.ingredients.map((line) => ({
       name: line.name.trim(),
       categoryId: Number(line.ingredientCategoryId) || null,
@@ -421,6 +452,7 @@ export function ArchiveProvider({ children }) {
       approveRecipe,
       rejectRecipe,
       setActive,
+      setRecipeVisibility,
       addRecipe,
       previewDuplicateCheck,
       isLiked: (recipe) => Boolean(session && recipe.likedBy.includes(session.name)),
@@ -468,6 +500,7 @@ export function ArchiveProvider({ children }) {
       rejectRecipe,
       session,
       setActive,
+      setRecipeVisibility,
       signIn,
       signUp,
       signOut,

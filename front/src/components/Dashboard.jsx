@@ -9,7 +9,6 @@ import {
   HeartIcon,
   LayoutDashboardIcon,
   TagsIcon,
-  UserCogIcon,
   UsersRoundIcon,
 } from "lucide-react";
 import { useArchive } from "../contexts/ArchiveContext";
@@ -58,7 +57,7 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
         ? "MEMBER ACCOUNT"
         : "FACULTY WORKSPACE";
   const subtitle = admin
-    ? "Maintain system access, academic roles, recipe categories, and activity records."
+    ? "Maintain user accounts, recipe categories, and activity records."
     : student
       ? academicSubtitle
       : member
@@ -195,23 +194,6 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
               <IngredientManager />
             </div>
           )}
-          {tab === "roles" && (
-            <ManagementList
-              title="Role management"
-              description="Control permissions for each account type."
-              rows={[
-                [
-                  "Student",
-                  "Submit recipes, track own submissions, comment, like, save",
-                  "Enabled",
-                ],
-                ["Faculty", "Review, approve, reject, grade, and manage recipes", "Enabled"],
-                ["Member", "Browse approved recipes; comment, like, and save", "Enabled"],
-                ["Administrator", "Manage users, roles, categories, logs", "Enabled"],
-              ]}
-              onUpdate={setNotice}
-            />
-          )}
           {tab === "activity" && (
             <div className="space-y-8">
               <ActivityLog />
@@ -230,7 +212,6 @@ function getNavigation(role) {
       { id: "users", label: "User management", icon: UsersRoundIcon },
       { id: "recipes", label: "Recipe management", icon: BookOpenCheckIcon },
       { id: "categories", label: "Category management", icon: TagsIcon },
-      { id: "roles", label: "Role management", icon: UserCogIcon },
       { id: "activity", label: "Activity log", icon: ActivityIcon },
     ];
   if (role === "member")
@@ -542,6 +523,10 @@ function UserManagement({ onUpdate }) {
         </div>
         <button type="submit" disabled={creating} className="mt-4 rounded-lg bg-black px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{creating ? "Creating..." : "Create account"}</button>
       </form>
+      <div className="mt-5">
+        <h3 className="text-base font-black">Role management</h3>
+        <p className="mt-1 text-sm text-neutral-600">Update the account type for an existing user.</p>
+      </div>
       {loading ? <p className="mt-5 text-sm font-bold">Loading user accounts...</p> : (
         <div className="mt-5 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -593,49 +578,6 @@ function FacultyStudents() {
         Account listing and role changes are currently available in the administrator workspace.
         Faculty can review student recipe submissions from the Recipe reviews tab.
       </p>
-    </section>
-  );
-}
-function ManagementList({ title, description, rows, onUpdate }) {
-  return (
-    <section className="rounded-2xl border-2 border-[#f57696] bg-white p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-black">{title}</h2>
-          <p className="mt-1 text-sm text-neutral-600">{description}</p>
-        </div>
-        {onUpdate && (
-          <button
-            onClick={() => onUpdate(`New record created in ${title.toLowerCase()}.`)}
-            className="rounded-lg bg-black px-4 py-2 text-sm font-bold text-white"
-          >
-            Add record
-          </button>
-        )}
-      </div>
-      <div className="mt-5 divide-y divide-[#fbd2dd]">
-        {rows.map(([name, detail, status]) => (
-          <div key={name} className="flex items-center justify-between gap-4 py-3">
-            <div>
-              <p className="font-bold">{name}</p>
-              <p className="text-xs text-neutral-600">{detail}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="rounded-full bg-[#fbd2dd] px-3 py-1 text-xs font-bold">
-                {status}
-              </span>
-              {onUpdate && (
-                <button
-                  onClick={() => onUpdate(`${name} was updated.`)}
-                  className="text-xs font-black underline"
-                >
-                  Manage
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
     </section>
   );
 }

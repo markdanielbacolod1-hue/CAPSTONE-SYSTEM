@@ -2,11 +2,16 @@ import React, { useState } from "react";
 import { CircleCheckIcon, CircleXIcon } from "lucide-react";
 import { useArchive } from "../contexts/ArchiveContext";
 export function ReviewActions({ recipe, layout = "panel" }) {
-  const { can, approveRecipe, rejectRecipe } = useArchive();
+  const { can, session, approveRecipe, rejectRecipe } = useArchive();
   const [note, setNote] = useState(recipe.reviewRemarks || "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  if (!can.moderate) return null;
+  const canReview =
+    can.moderate &&
+    (!recipe.subjectOnly ||
+      (session?.role === "faculty" &&
+        Number(recipe.assignedFacultyId) === Number(session.userId)));
+  if (!canReview) return null;
   const reject = () => {
     if (!note.trim()) {
       setError("Add a short reason so the student knows what to fix.");
@@ -53,9 +58,9 @@ export function ReviewActions({ recipe, layout = "panel" }) {
     <section className="mt-6 rounded-2xl border-2 border-black bg-white p-4">
       <h3 className="text-sm font-black">Review decision</h3>
       <p className="mt-1 text-xs text-neutral-600">
-        Approving lets this output appear in the public archive while it is active. Rejecting
-        returns it to the student. Active/inactive is set separately and is not changed by this
-        decision.
+        Approval confirms the recipe. Subject submissions remain private until the uploader makes
+        them public; other public recipes appear in the archive once approved. Rejection returns
+        the recipe to the student.
       </p>
       <label className="mt-3 block text-xs font-bold">
         Review remarks

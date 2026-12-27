@@ -1,0 +1,50 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { canAccessRecipe } = require("../utils/recipeAccess");
+const { isThirdYear, normaliseFullName } = require("../utils/studentYear");
+
+const privateSubject = {
+  SubmittedBy: 11,
+  AssignedFacultyID: 22,
+  Status: "Pending",
+  Visibility: "Private",
+  is_active: 1,
+};
+const student = { UserID: 11, Role: "Student" };
+const assignedFaculty = { UserID: 22, Role: "Faculty" };
+
+test("private subject access is limited to uploader and assigned instructor", () => {
+  assert.equal(canAccessRecipe(privateSubject, student), true);
+  assert.equal(canAccessRecipe(privateSubject, assignedFaculty), true);
+  assert.equal(canAccessRecipe(privateSubject, { UserID: 23, Role: "Faculty" }), false);
+  assert.equal(canAccessRecipe(privateSubject, { UserID: 24, Role: "Admin" }), false);
+  assert.equal(canAccessRecipe(privateSubject, null), false);
+});
+
+test("private non-subject recipes are only visible to their uploader", () => {
+  const privateRecipe = { ...privateSubject, AssignedFacultyID: null, Status: "Approved" };
+  assert.equal(canAccessRecipe(privateRecipe, student), true);
+  assert.equal(canAccessRecipe(privateRecipe, assignedFaculty), false);
+  assert.equal(canAccessRecipe(privateRecipe, { UserID: 24, Role: "Admin" }), false);
+});
+
+test("public recipes require approval for public access but remain reviewable by faculty", () => {
+  const pending = { ...privateSubject, AssignedFacultyID: null, Visibility: "Public" };
+  const approved = { ...pending, Status: "Approved" };
+  assert.equal(canAccessRecipe(pending, null), false);
+  assert.equal(canAccessRecipe(pending, { UserID: 23, Role: "Faculty" }), true);
+  assert.equal(canAccessRecipe(pending, { UserID: 24, Role: "Admin" }), true);
+  assert.equal(canAccessRecipe(approved, null), true);
+});
+
+test("third-year matching supports numeric and named forms", () => {
+  assert.equal(isThirdYear("3"), true);
+  assert.equal(isThirdYear("3rd Year"), true);
+  assert.equal(isThirdYear("Third Year"), true);
+  assert.equal(isThirdYear("4th Year"), false);
+});
+
+test("faculty full-name matching ignores case and repeated whitespace", () => {
+  assert.equal(normaliseFullName("  JoHN   DOE "), normaliseFullName("John Doe"));
+  assert.notEqual(normaliseFullName("John Doe"), normaliseFullName("John"));
+});

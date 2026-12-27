@@ -3,7 +3,6 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const path = require("path");
 const rateLimit = require("express-rate-limit");
 
 const pool = require("./config/database");
@@ -15,8 +14,6 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") || "http://localhost:5173" }));
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
-
-app.use("/uploads", express.static(path.resolve(process.env.UPLOAD_DIR || "uploads")));
 
 app.use(
   "/api/auth",

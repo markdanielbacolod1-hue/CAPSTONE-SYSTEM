@@ -19,7 +19,7 @@ export function IngredientRows({ rows, onChange, onAdd }) {
     <div>
       <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_5.5rem_6rem_2.5rem] gap-2 px-1 pb-1 text-[11px] font-black uppercase text-neutral-600 sm:grid">
         <span>Ingredient name</span>
-        <span>Ingredient category</span>
+        <span>Ingredient category (optional)</span>
         <span>Quantity</span>
         <span>Unit</span>
         <span className="sr-only">Remove</span>
@@ -58,13 +58,16 @@ export function IngredientRows({ rows, onChange, onAdd }) {
               <label className="col-span-2 text-xs font-bold sm:col-span-1">
                 <span className="sm:sr-only">Ingredient category</span>
                 <select
-                  value={row.ingredientCategoryId}
+                  value={row.ingredientCategoryId ?? ""}
                   onChange={(event) =>
-                    update(row.key, { ingredientCategoryId: Number(event.target.value) })
+                    update(row.key, {
+                      ingredientCategoryId: event.target.value ? Number(event.target.value) : null,
+                    })
                   }
                   className="field sm:mt-0!"
                   aria-label={`Ingredient ${index + 1} category`}
                 >
+                  <option value="">Uncategorized</option>
                   {ingredientCategories.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name}

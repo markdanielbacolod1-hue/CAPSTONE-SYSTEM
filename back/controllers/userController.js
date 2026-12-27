@@ -27,5 +27,35 @@ exports.create=asyncHandler(async(req,res)=>{
 		throw error;
 	}finally{conn.release();}
 });
-exports.update=asyncHandler(async(req,res)=>{const {fullName,email,role,password}=req.body;const sets=[],args=[];if(fullName!==undefined){sets.push("FullName=?");args.push(fullName);}if(email!==undefined){sets.push("Email=?");args.push(email);}if(role!==undefined){if(!["Student","Faculty","Admin","CommunityMember"].includes(role))return res.status(400).json({message:"Invalid role."});sets.push("Role=?");args.push(role);}if(password){if(password.length<8)return res.status(400).json({message:"Password must be at least 8 characters."});sets.push("Password=?");args.push(await bcrypt.hash(password,12));}if(!sets.length)return res.status(400).json({message:"No changes supplied."});args.push(req.params.id);const [r]=await pool.execute(`UPDATE \`user\` SET ${sets.join(",")} WHERE UserID=?`,args);if(!r.affectedRows)return res.status(404).json({message:"User not found."});await audit(req.user.UserID,"UPDATE","User",req.params.id,"Updated user account.");res.json({message:"User updated."});});
-exports.deactivate=asyncHandler(async(req,res)=>{const [r]=await pool.execute("DELETE FROM `user` WHERE UserID=?",[req.params.id]);if(!r.affectedRows)return res.status(404).json({message:"User not found."});await audit(req.user.UserID,"DELETE","User",req.params.id,"Deleted user account.");res.json({message:"User deleted. Related records follow the existing foreign-key rules."});});
+exports.update=asyncHandler(async(req,res)=>{
+ const {fullName,email,role,password}=req.body;
+ const sets=[],args=[];
+ if(fullName!==undefined){sets.push("FullName=?");args.push(fullName);}
+ if(email!==undefined){sets.push("Email=?");args.push(email);}
+ if(role!==undefined){
+  if(!["Student","Faculty","Admin","CommunityMember"].includes(role))return res.status(400).json({message:"Invalid role."});
+  if(role!=="Faculty"){
+   const [assigned]=await pool.execute("SELECT RecipeID FROM recipe WHERE AssignedFacultyID=? LIMIT 1",[req.params.id]);
+   if(assigned.length)return res.status(409).json({message:"This faculty member is assigned to subject recipes and cannot be changed to another role."});
+  }
+  sets.push("Role=?");args.push(role);
+ }
+ if(password){if(password.length<8)return res.status(400).json({message:"Password must be at least 8 characters."});sets.push("Password=?");args.push(await bcrypt.hash(password,12));}
+ if(!sets.length)return res.status(400).json({message:"No changes supplied."});
+ args.push(req.params.id);
+ const [r]=await pool.execute(`UPDATE \`user\` SET ${sets.join(",")} WHERE UserID=?`,args);
+ if(!r.affectedRows)return res.status(404).json({message:"User not found."});
+ await audit(req.user.UserID,"UPDATE","User",req.params.id,"Updated user account.");
+ res.json({message:"User updated."});
+});
+exports.deactivate=asyncHandler(async(req,res)=>{
+ try{
+  const [r]=await pool.execute("DELETE FROM `user` WHERE UserID=?",[req.params.id]);
+  if(!r.affectedRows)return res.status(404).json({message:"User not found."});
+ }catch(error){
+  if(error.code==="ER_ROW_IS_REFERENCED_2")return res.status(409).json({message:"This account is linked to recipes or other records and cannot be deleted."});
+  throw error;
+ }
+ await audit(req.user.UserID,"DELETE","User",req.params.id,"Deleted user account.");
+ res.json({message:"User deleted. Related records follow the existing foreign-key rules."});
+});

@@ -8,6 +8,7 @@ import {
   SearchIcon,
 } from "lucide-react";
 import { useArchive } from "../contexts/ArchiveContext";
+import { ProtectedRecipeImage } from "./ProtectedRecipeAsset";
 import { ReviewActions } from "./ReviewActions";
 import { StatusChips } from "./StatusChips";
 export function Archive({
@@ -25,7 +26,7 @@ export function Archive({
   const filters =
     visibility === "public"
       ? ["All", "Northern Samar Culinary Recipes", "Pastries Recipes", "Drink Recipes"]
-      : ["All", "Pending", "Approved", "Rejected", "Inactive"];
+      : ["All", "Pending", "Approved", "Rejected", "Private", "Inactive"];
   const filtered = useMemo(
     () =>
       pool
@@ -33,6 +34,7 @@ export function Archive({
         .filter((recipe) => {
           if (filter === "All") return true;
           if (visibility === "public") return categoryName(recipe.categoryId) === filter;
+          if (filter === "Private") return recipe.visibility === "Private";
           if (filter === "Inactive") return !recipe.active;
           return recipe.status === filter;
         })
@@ -110,7 +112,11 @@ function RecipeCard({ recipe, onOpenRecipe }) {
       className={`flex flex-col overflow-hidden rounded-2xl border-2 border-[#f57696] bg-white shadow-[5px_5px_0_#111] ${recipe.active ? "" : "opacity-80"}`}
     >
       {recipe.dishPhoto ? (
-        <img src={recipe.dishPhoto} alt={recipe.title} className="h-40 w-full object-cover" />
+        <ProtectedRecipeImage
+          recipeId={recipe.id}
+          alt={recipe.title}
+          className="h-40 w-full object-cover"
+        />
       ) : (
         <div className="grid h-40 w-full place-items-center bg-[#fbd2dd]">
           <ChefHatIcon size={44} strokeWidth={1.5} />

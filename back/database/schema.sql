@@ -71,7 +71,10 @@ CREATE TABLE IF NOT EXISTS recipe (
   DishPhoto VARCHAR(500) NOT NULL,
   PDFFile VARCHAR(500) NOT NULL,
   Status ENUM('Pending', 'Approved', 'Rejected') NOT NULL DEFAULT 'Pending',
+  Visibility ENUM('Public', 'Private') NOT NULL DEFAULT 'Public',
+  IsSubjectSubmission TINYINT(1) NOT NULL DEFAULT 0,
   ReviewedBy INT UNSIGNED NULL,
+  AssignedFacultyID INT UNSIGNED NULL,
   DateSubmitted TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   DateReviewed DATETIME NULL,
   Remarks TEXT NULL,
@@ -90,6 +93,7 @@ CREATE TABLE IF NOT EXISTS recipe (
   KEY idx_recipe_category (CategoryID),
   KEY idx_recipe_submitter (SubmittedBy),
   KEY idx_recipe_reviewer (ReviewedBy),
+  KEY idx_recipe_assigned_faculty (AssignedFacultyID),
   KEY idx_recipe_status_active_date (Status, is_active, DateSubmitted),
   KEY idx_recipe_original (original_recipe_id),
   CONSTRAINT fk_recipe_category FOREIGN KEY (CategoryID)
@@ -98,6 +102,8 @@ CREATE TABLE IF NOT EXISTS recipe (
     REFERENCES `user` (UserID),
   CONSTRAINT fk_recipe_reviewer FOREIGN KEY (ReviewedBy)
     REFERENCES `user` (UserID) ON DELETE SET NULL,
+  CONSTRAINT fk_recipe_assigned_faculty FOREIGN KEY (AssignedFacultyID)
+    REFERENCES `user` (UserID) ON DELETE RESTRICT,
   CONSTRAINT fk_recipe_original FOREIGN KEY (original_recipe_id)
     REFERENCES recipe (RecipeID) ON DELETE SET NULL,
   CONSTRAINT fk_recipe_last_editor FOREIGN KEY (last_edited_by)

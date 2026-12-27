@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   BookmarkIcon,
   ChefHatIcon,
-  FileTextIcon,
   GitBranchIcon,
   HeartIcon,
   LockIcon,
@@ -13,9 +12,10 @@ import {
 import { useArchive } from "../contexts/ArchiveContext";
 import { formatMinutes, formatQuantity } from "../lib/format";
 import { DuplicateResult } from "./DuplicateResult";
+import { ProtectedRecipeImage, ProtectedRecipePdf } from "./ProtectedRecipeAsset";
 import { ReviewActions } from "./ReviewActions";
 import { StatusChips } from "./StatusChips";
-export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
+export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }) {
   const {
     session,
     can,
@@ -29,12 +29,15 @@ export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
     addComment,
     gradeRecipe,
     setActive,
+    setRecipeVisibility,
     categoryName,
     getRecipeIngredients,
     getRecipeSteps,
     getDuplicationLog,
     findRecipe,
   } = useArchive();
+  const recipe = findRecipe(initialRecipe.id) ?? initialRecipe;
+  const isOwner = Boolean(session && Number(recipe.submittedBy) === Number(session.userId));
   const [comment, setComment] = useState("");
   const [score, setScore] = useState(recipe.grade ? String(recipe.grade.score) : "");
   const [remark, setRemark] = useState(recipe.grade?.remark ?? "");
@@ -72,7 +75,7 @@ export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
           <LockIcon className="mx-auto" />
           <h2 className="mt-3 text-xl font-black">This recipe is not public</h2>
           <p className="mt-1 text-sm text-neutral-600">
-            Only approved, active recipes appear in the archive.
+            You may not have access to this recipe, or it is not approved for public viewing.
           </p>
           <button onClick={onClose} className="primary-action mt-5">
             Close
@@ -91,8 +94,8 @@ export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
       <div className="mx-auto my-6 max-w-4xl overflow-hidden rounded-2xl border-2 border-black bg-white shadow-[10px_10px_0_#f57696]">
         <div className="relative">
           {recipe.dishPhoto ? (
-            <img
-              src={recipe.dishPhoto}
+            <ProtectedRecipeImage
+              recipeId={recipe.id}
               alt={recipe.title}
               className="h-56 w-full object-cover sm:h-72"
             />
@@ -131,19 +134,7 @@ export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
             <TimeFact label="Cooking" value={formatMinutes(recipe.cookTime)} />
             <TimeFact label="Total duration" value={formatMinutes(recipe.totalDuration)} strong />
             {recipe.pdfFile && (
-              <a
-                href={recipe.pdfFile}
-                target="_blank"
-                rel="noreferrer"
-                download={recipe.pdfName}
-                className="ml-auto flex items-center gap-2 self-center rounded-xl border-2 border-black px-4 py-2 text-xs font-black transition-colors duration-150 ease-out hover:bg-[#fff4f7]"
-              >
-                <FileTextIcon size={16} />
-                Recipe PDF
-                <span className="hidden max-w-40 truncate font-normal text-neutral-600 sm:inline">
-                  {recipe.pdfName}
-                </span>
-              </a>
+              <ProtectedRecipePdf recipeId={recipe.id} fileName={recipe.pdfName} />
             )}
           </div>
 
@@ -258,7 +249,41 @@ export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
                 <div>
                   <dt className="text-xs font-bold text-neutral-600">Visibility</dt>
                   <dd className="mt-1 flex flex-wrap items-center gap-3">
-                    <span className="font-black">{recipe.active ? "Active" : "Inactive"}</span>
+                    <span className="font-black">{recipe.visibility}</span>
+                    {isOwner && recipe.status === "Approved" && (
+                      <button
+                        disabled={visibilityBusy}
+                        onClick={async () => {
+                          setVisibilityBusy(true);
+                          setVisibilityError("");
+                          try {
+                            await setRecipeVisibility(
+                              recipe.id,
+                              recipe.visibility === "Public" ? "Private" : "Public",
+                            );
+                          } catch (error) {
+                            setVisibilityError(error.message || "Could not update visibility.");
+                          } finally {
+                            setVisibilityBusy(false);
+                          }
+                        }}
+                        className="rounded-lg border-2 border-black px-3 py-1 text-xs font-black"
+                      >
+                        {visibilityBusy
+                          ? "Saving..."
+                          : recipe.visibility === "Public"
+                            ? "Set private"
+                            : "Set public"}
+                      </button>
+                    )}
+                  </dd>
+                  {recipe.subjectOnly && recipe.visibility === "Private" && (
+                    <dd className="mt-1 text-xs text-neutral-600">
+                      Assigned instructor: {recipe.assignedFacultyName}
+                    </dd>
+                  )}
+                  <dd className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-600">
+                    <span>{recipe.active ? "Active in archive" : "Inactive in archive"}</span>
                     {can.moderate && (
                       <button
                         disabled={visibilityBusy}
@@ -276,10 +301,18 @@ export function RecipeDetail({ recipe, onClose, onRequestSignIn }) {
                     )}
                   </dd>
                   {visibilityError && <dd role="alert" className="mt-1 text-xs font-bold text-[#a33]">{visibilityError}</dd>}
-                  <dd className="text-xs text-neutral-600">
-                    {publicRecipe
-                      ? "Shown in the public archive."
-                      : "Hidden from the public archive."}
+                  <dd className="mt-1 text-xs text-neutral-600">
+                    {recipe.visibility === "Private"
+                      ? recipe.subjectOnly
+                        ? "Only the uploader and assigned instructor can access this private recipe."
+                        : "Only the uploader can access this private recipe."
+                      : publicRecipe
+                        ? "Shown in the public archive."
+                        : recipe.status === "Pending"
+                          ? "Will appear in the public archive after faculty approval."
+                          : recipe.status === "Rejected"
+                            ? "Not listed in the public archive because it was rejected."
+                            : "Approved, but inactive in the archive."}
                   </dd>
                 </div>
                 <div className="sm:col-span-2">

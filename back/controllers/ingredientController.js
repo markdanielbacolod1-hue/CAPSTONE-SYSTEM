@@ -4,7 +4,22 @@ const audit = require("../utils/audit");
 
 exports.list = asyncHandler(async (req, res) => {
   const [r] = await pool.execute(
-    "SELECT i.IngredientID AS id, i.IngredientName AS name, i.ingredient_category_id AS categoryId, c.category_name AS categoryName FROM ingredient i LEFT JOIN ingredient_categories c ON c.ingredient_category_id = i.ingredient_category_id ORDER BY i.IngredientName"
+    `SELECT i.IngredientID AS id, i.IngredientName AS name,
+      i.ingredient_category_id AS categoryId, c.category_name AS categoryName
+    FROM ingredient i
+    LEFT JOIN ingredient_categories c ON c.ingredient_category_id = i.ingredient_category_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM recipe_ingredient ri WHERE ri.IngredientID = i.IngredientID
+    ) OR EXISTS (
+      SELECT 1
+      FROM recipe_ingredient ri
+      JOIN recipe r ON r.RecipeID = ri.RecipeID
+      WHERE ri.IngredientID = i.IngredientID
+        AND r.Visibility = 'Public'
+        AND r.Status = 'Approved'
+        AND r.is_active = 1
+    )
+    ORDER BY i.IngredientName`
   );
   res.json(r);
 });

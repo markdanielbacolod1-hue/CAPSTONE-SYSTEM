@@ -11,21 +11,38 @@ const key = () => `row-${++keySeed}`;
 const blankIngredient = () => ({
   key: key(),
   name: "",
-  ingredientCategoryId: 1,
+  ingredientCategoryId: null,
   quantity: "",
   unit: "g",
 });
 const blankStep = () => ({ key: key(), instruction: "" });
 export function SubmissionForm({ onSubmitted }) {
-  const { session, can, categories, recipes, addRecipe, previewDuplicateCheck } = useArchive();
+  const {
+    session,
+    can,
+    categories,
+    recipes,
+    archiveLoading,
+    archiveError,
+    addRecipe,
+    previewDuplicateCheck,
+  } = useArchive();
   const activeCategories = categories.filter((category) => category.active);
+  const isThirdYear = /^(?:3|3rd|third)(?:\s+year)?$/i.test(
+    String(session?.student?.YearLevel ?? "").trim(),
+  );
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState(activeCategories[0]?.id ?? 1);
+  const selectedCategoryId = activeCategories.some((category) => category.id === categoryId)
+    ? categoryId
+    : activeCategories[0]?.id ?? "";
   const [photo, setPhoto] = useState(null);
   const [pdf, setPdf] = useState(null);
   const [prepTime, setPrepTime] = useState("");
   const [cookTime, setCookTime] = useState("");
+  const [submissionType, setSubmissionType] = useState("Public");
+  const [facultyName, setFacultyName] = useState("");
   const [ingredients, setIngredients] = useState(() => [
     blankIngredient(),
     blankIngredient(),
@@ -41,9 +58,9 @@ export function SubmissionForm({ onSubmitted }) {
   const cook = Math.max(0, Number(cookTime) || 0);
   const ingredientNames = ingredients.map((row) => row.name).filter((name) => name.trim());
   const check = useMemo(
-    () => previewDuplicateCheck({ title, categoryId, ingredientNames, originalRecipeId }),
+    () => previewDuplicateCheck({ title, categoryId: selectedCategoryId, ingredientNames, originalRecipeId }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [previewDuplicateCheck, title, categoryId, ingredientNames.join("|"), originalRecipeId],
+    [previewDuplicateCheck, title, selectedCategoryId, ingredientNames.join("|"), originalRecipeId],
   );
   // A student may revise their own recipe once it has a decision.
   const revisable = recipes.filter(
@@ -87,6 +104,8 @@ export function SubmissionForm({ onSubmitted }) {
     setPdf(null);
     setPrepTime("");
     setCookTime("");
+    setSubmissionType("Public");
+    setFacultyName("");
     setIngredients([blankIngredient(), blankIngredient(), blankIngredient()]);
     setSteps([blankStep(), blankStep()]);
     setOrigin("Original");
@@ -98,6 +117,7 @@ export function SubmissionForm({ onSubmitted }) {
   const [submitting, setSubmitting] = useState(false);
   const submit = async (event) => {
     event.preventDefault();
+    if (!selectedCategoryId) return setError("No active recipe categories are available.");
     if (!photo || !pdf) return setError("Attach both the dish photo and the recipe PDF.");
     if (check?.result === "Possible duplicate" && !acknowledged)
       return setError("Confirm that you have reviewed the possible duplicate before submitting.");
@@ -105,12 +125,14 @@ export function SubmissionForm({ onSubmitted }) {
     const result = await addRecipe({
       title,
       description,
-      categoryId,
+      categoryId: selectedCategoryId,
       dishPhoto: photo.file,
       pdfFile: pdf.file,
       pdfName: pdf.name,
       prepTime: prep,
       cookTime: cook,
+      submissionType,
+      facultyName,
       origin,
       originNote,
       originalRecipeId,
@@ -133,7 +155,7 @@ export function SubmissionForm({ onSubmitted }) {
         <div>
           <h2 className="text-xl font-black">New lab output submission</h2>
           <p className="text-sm text-neutral-600">
-            Share your recipe for faculty review. It stays private until it is approved.
+            Share your recipe for faculty review. Public recipes appear in the archive only after approval.
           </p>
         </div>
         <p className="rounded-lg bg-[#fff4f7] px-3 py-2 text-xs">
@@ -145,6 +167,11 @@ export function SubmissionForm({ onSubmitted }) {
           })}
         </p>
       </div>
+      {archiveError && (
+        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm font-bold text-red-700">
+          Some archive data could not be loaded: {archiveError}
+        </p>
+      )}
 
       {/* A · recipe */}
       <FormSection title="Recipe information">
@@ -162,10 +189,15 @@ export function SubmissionForm({ onSubmitted }) {
           <label className="text-sm font-bold">
             Recipe category
             <select
-              value={categoryId}
+              value={selectedCategoryId}
               onChange={(event) => setCategoryId(Number(event.target.value))}
               className="field"
             >
+              {!activeCategories.length && (
+                <option value="" disabled>
+                  {archiveLoading ? "Loading categories..." : "No categories available"}
+                </option>
+              )}
               {activeCategories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -174,6 +206,40 @@ export function SubmissionForm({ onSubmitted }) {
             </select>
           </label>
         </div>
+        {isThirdYear && (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-bold">
+              Submission type
+              <select
+                value={submissionType}
+                onChange={(event) => setSubmissionType(event.target.value)}
+                className="field"
+              >
+                <option value="Public">Public recipe</option>
+                <option value="Subject">For a subject (private)</option>
+              </select>
+            </label>
+            {submissionType === "Subject" && (
+              <label className="text-sm font-bold">
+                Faculty member / instructor full name
+                <input
+                  required
+                  value={facultyName}
+                  onChange={(event) => setFacultyName(event.target.value)}
+                  className="field"
+                  placeholder="Enter the instructor's full name"
+                  autoComplete="name"
+                />
+              </label>
+            )}
+          </div>
+        )}
+        <p className="mt-3 text-xs text-neutral-600">
+          {submissionType === "Subject"
+            ? "The assigned instructor and you can access this private submission. It can be made public after approval."
+            : "Faculty approval is required. After approval, you can change the recipe between public and private."}
+        </p>
+
         <label className="mt-4 block text-sm font-bold">
           Recipe description
           <textarea
@@ -198,7 +264,7 @@ export function SubmissionForm({ onSubmitted }) {
                 className="field pr-12"
                 placeholder="0"
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 mt-0.5 -translate-y-1/2 text-xs font-bold text-neutral-500">
+              <span className="pointer-events-none absolute right-10 top-1/2 mt-0.5 -translate-y-1/2 text-xs font-bold text-neutral-500">
                 min
               </span>
             </span>
@@ -215,7 +281,7 @@ export function SubmissionForm({ onSubmitted }) {
                 className="field pr-12"
                 placeholder="0"
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 mt-0.5 -translate-y-1/2 text-xs font-bold text-neutral-500">
+              <span className="pointer-events-none absolute right-10 top-1/2 mt-0.5 -translate-y-1/2 text-xs font-bold text-neutral-500">
                 min
               </span>
             </span>
