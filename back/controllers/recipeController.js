@@ -155,11 +155,39 @@ exports.setVisibility=asyncHandler(async(req,res)=>{
  res.json({message:`Recipe set to ${visibility.toLowerCase()}.`});
 });
 exports.remove=asyncHandler(async(req,res)=>{
- const recipe=await accessRecord(req.params.id);
- if(!recipe||!canAccessRecipe(recipe,req.user))return res.status(404).json({message:"Recipe not found."});
- if(recipe.Visibility==="Private")return res.status(404).json({message:"Recipe not found."});
- const [r]=await pool.execute("DELETE FROM recipe WHERE RecipeID=?",[req.params.id]);
- if(!r.affectedRows)return res.status(404).json({message:"Recipe not found."});
- await audit(req.user.UserID,"DELETE","Recipe",req.params.id,"Deleted recipe.");
- res.json({message:"Recipe deleted."});
+ const reason=String(req.body.reason||"").trim();
+ if(!reason)return res.status(400).json({message:"A purge reason is required."});
+ if(reason.length>2000)return res.status(400).json({message:"The purge reason must be 2000 characters or fewer."});
+ const conn=await pool.getConnection();
+ try{
+  await conn.beginTransaction();
+  const [rows]=await conn.execute(
+   "SELECT RecipeID,SubmittedBy,Status,Visibility,is_active,AssignedFacultyID,Title FROM recipe WHERE RecipeID=? FOR UPDATE",
+   [req.params.id],
+  );
+  const recipe=rows[0];
+  if(!recipe||!canAccessRecipe(recipe,req.user)){
+   await conn.rollback();
+   return res.status(404).json({message:"Recipe not found."});
+  }
+  const [result]=await conn.execute("DELETE FROM recipe WHERE RecipeID=?",[req.params.id]);
+  if(!result.affectedRows){
+   await conn.rollback();
+   return res.status(404).json({message:"Recipe not found."});
+  }
+  const message=`Your recipe "${recipe.Title}" was permanently deleted by ${req.user.FullName}. Reason: ${reason}`;
+  await conn.execute(
+   "INSERT INTO notification(UserID,Title,RecipeTitle,Message) VALUES(?,?,?,?)",
+   [recipe.SubmittedBy,"Recipe purged",recipe.Title,message],
+  );
+  await conn.commit();
+ }catch(error){
+  await conn.rollback();
+  if(error.code==="ER_ROW_IS_REFERENCED_2")return res.status(409).json({message:"This recipe is linked to other records and cannot be purged."});
+  throw error;
+ }finally{
+  conn.release();
+ }
+ await audit(req.user.UserID,"DELETE","Recipe",req.params.id,`Purged recipe. Reason: ${reason}`);
+ res.json({message:"Recipe deleted and uploader notified."});
 });

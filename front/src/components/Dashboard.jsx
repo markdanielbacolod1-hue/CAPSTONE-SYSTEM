@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIcon,
+  BellIcon,
   BookOpenCheckIcon,
   BookmarkIcon,
   CheckIcon,
@@ -143,6 +144,7 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
               onOpenRecipe={onOpenRecipe}
             />
           )}
+          {tab === "notifications" && <NotificationsPage />}
           {tab === "submissions" && (
             <Archive
               title={student ? "My submissions" : "Recipe reviews"}
@@ -209,6 +211,7 @@ function getNavigation(role) {
   if (role === "admin")
     return [
       { id: "overview", label: "Dashboard", icon: LayoutDashboardIcon },
+      { id: "notifications", label: "Notifications", icon: BellIcon },
       { id: "users", label: "User management", icon: UsersRoundIcon },
       { id: "recipes", label: "Recipe management", icon: BookOpenCheckIcon },
       { id: "categories", label: "Category management", icon: TagsIcon },
@@ -217,12 +220,14 @@ function getNavigation(role) {
   if (role === "member")
     return [
       { id: "overview", label: "Overview", icon: LayoutDashboardIcon },
+      { id: "notifications", label: "Notifications", icon: BellIcon },
       { id: "recipes", label: "Recipes", icon: BookOpenCheckIcon },
       { id: "saved", label: "Saved recipes", icon: BookmarkIcon },
       { id: "liked", label: "Liked recipes", icon: HeartIcon },
     ];
   return [
     { id: "overview", label: "Dashboard", icon: LayoutDashboardIcon },
+    { id: "notifications", label: "Notifications", icon: BellIcon },
     {
       id: "submissions",
       label: role === "student" ? "My submissions" : "Recipe reviews",
@@ -235,6 +240,105 @@ function getNavigation(role) {
     },
     ...(role === "student" ? [{ id: "saved", label: "Saved recipes", icon: BookmarkIcon }] : []),
   ];
+}
+function NotificationsPage() {
+  const { notifications, fetchNotifications, markNotificationRead } = useArchive();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [savingId, setSavingId] = useState(null);
+  useEffect(() => {
+    let active = true;
+    fetchNotifications()
+      .catch((err) => {
+        if (active) setError(err.message || "Unable to load notifications.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchNotifications]);
+  const markRead = async (id) => {
+    setSavingId(id);
+    setError("");
+    try {
+      await markNotificationRead(id);
+    } catch (err) {
+      setError(err.message || "Unable to mark notification as read.");
+    } finally {
+      setSavingId(null);
+    }
+  };
+  return (
+    <section className="mx-auto max-w-4xl">
+      <div className="mb-6">
+        <p className="eyebrow">ACCOUNT UPDATES</p>
+        <h2 className="page-title">Notifications</h2>
+        <p className="mt-2 text-sm text-neutral-600">
+          Review updates about your recipes, including any purge reason sent by faculty or an administrator.
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <p className="rounded-2xl border-2 border-[#fbd2dd] bg-white p-5 text-sm font-bold">
+          Loading notifications...
+        </p>
+      ) : notifications.length ? (
+        <div className="space-y-3">
+          {notifications.map((notification) => {
+            const unread = !notification.readAt;
+            return (
+              <article
+                key={notification.id}
+                className={`rounded-2xl border-2 p-5 ${unread ? "border-[#f57696] bg-white shadow-[4px_4px_0_#fbd2dd]" : "border-neutral-200 bg-neutral-50"}`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-black">{notification.title}</h3>
+                      {unread && (
+                        <span className="rounded-full bg-[#f57696] px-2 py-0.5 text-[10px] font-black uppercase">
+                          New
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs font-bold text-neutral-600">
+                      {notification.recipeTitle} ·{" "}
+                      {new Date(notification.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  {unread && (
+                    <button
+                      type="button"
+                      onClick={() => markRead(notification.id)}
+                      disabled={savingId === notification.id}
+                      className="rounded-lg border-2 border-black px-3 py-1.5 text-xs font-black disabled:opacity-50"
+                    >
+                      {savingId === notification.id ? "Saving..." : "Mark as read"}
+                    </button>
+                  )}
+                </div>
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-neutral-700">
+                  {notification.message}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border-2 border-dashed border-[#f57696] bg-white p-10 text-center">
+          <BellIcon className="mx-auto mb-3 text-[#d65075]" />
+          <p className="font-bold">You’re all caught up</p>
+          <p className="mt-1 text-sm text-neutral-600">New account notifications will appear here.</p>
+        </div>
+      )}
+    </section>
+  );
 }
 function Overview({ role, counts, onViewAll, onOpenRecipe }) {
   const { recipes, session, isPublic, categoryName, fetchUsers } = useArchive();

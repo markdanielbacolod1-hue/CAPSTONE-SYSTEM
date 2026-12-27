@@ -43,6 +43,7 @@ export function ArchiveProvider({ children }) {
   const [recipeSteps, setRecipeSteps] = useState([]);
   const [duplicationLogs, setDuplicationLogs] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [archiveLoading, setArchiveLoading] = useState(true);
   const [archiveError, setArchiveError] = useState("");
   const pushEvent = useCallback((kind, recipeId, detail, actor) => {
@@ -120,6 +121,7 @@ export function ArchiveProvider({ children }) {
     cookTime: Number(row.cookTime || 0),
     totalDuration: Number(row.totalDuration || 0),
     subjectOnly: Boolean(row.subjectOnly),
+    detailsLoaded: Array.isArray(row.ingredients) && Array.isArray(row.steps),
     pdfName: row.pdfFile ? String(row.pdfFile).split("/").pop() : "",
     submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : "",
     active: Boolean(row.active),
@@ -348,6 +350,28 @@ export function ArchiveProvider({ children }) {
     });
     await refreshArchive();
   }, [refreshArchive]);
+  const deleteRecipe = useCallback(async (recipeId, reason) => {
+    if (!session || !["faculty", "admin"].includes(session.role)) {
+      throw new Error("Only faculty and administrators can purge recipes.");
+    }
+    await api(`/recipes/${recipeId}`, { method: "DELETE", body: { reason } });
+    await refreshArchive();
+  }, [refreshArchive, session]);
+  const fetchNotifications = useCallback(async () => {
+    const rows = await api("/notifications");
+    setNotifications(rows);
+    return rows;
+  }, []);
+  const markNotificationRead = useCallback(async (notificationId) => {
+    await api(`/notifications/${notificationId}/read`, { method: "PATCH" });
+    setNotifications((current) =>
+      current.map((notification) =>
+        notification.id === notificationId
+          ? { ...notification, readAt: new Date().toISOString() }
+          : notification,
+      ),
+    );
+  }, []);
   const fetchUsers = useCallback(async () => api("/users"), []);
   const createUser = useCallback(async (payload) => api("/users", { method: "POST", body: payload }), []);
   const fetchActivityLogs = useCallback(async () => {
@@ -444,6 +468,9 @@ export function ArchiveProvider({ children }) {
       updateUser,
       fetchActivityLogs,
       activityLogs,
+      notifications,
+      fetchNotifications,
+      markNotificationRead,
       manageRecord,
       toggleLike,
       toggleSave,
@@ -453,6 +480,7 @@ export function ArchiveProvider({ children }) {
       rejectRecipe,
       setActive,
       setRecipeVisibility,
+      deleteRecipe,
       addRecipe,
       previewDuplicateCheck,
       isLiked: (recipe) => Boolean(session && recipe.likedBy.includes(session.name)),
@@ -479,6 +507,9 @@ export function ArchiveProvider({ children }) {
       updateUser,
       fetchActivityLogs,
       activityLogs,
+      notifications,
+      fetchNotifications,
+      markNotificationRead,
       manageRecord,
       approveRecipe,
       canSeeReview,
@@ -501,6 +532,7 @@ export function ArchiveProvider({ children }) {
       session,
       setActive,
       setRecipeVisibility,
+      deleteRecipe,
       signIn,
       signUp,
       signOut,

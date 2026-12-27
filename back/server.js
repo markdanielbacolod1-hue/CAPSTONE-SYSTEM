@@ -27,6 +27,7 @@ app.use("/api/ingredients", require("./routes/ingredientRoutes"));
 app.use("/api/favorites", require("./routes/favoriteRoutes"));
 app.use("/api/duplication-logs", require("./routes/duplicationRoutes"));
 app.use("/api/activity-logs", require("./routes/activityRoutes"));
+app.use("/api/notifications", require("./routes/notificationRoutes"));
 
 app.get("/api/health", async (req, res) => {
   try {

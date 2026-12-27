@@ -182,3 +182,17 @@ CREATE TABLE IF NOT EXISTS activity_log (
   CONSTRAINT fk_activity_user FOREIGN KEY (user_id)
     REFERENCES `user` (UserID) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS notification (
+  NotificationID INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  UserID INT UNSIGNED NOT NULL,
+  Title VARCHAR(200) NOT NULL,
+  RecipeTitle VARCHAR(255) NOT NULL,
+  Message TEXT NOT NULL,
+  CreatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ReadAt DATETIME NULL,
+  PRIMARY KEY (NotificationID),
+  KEY idx_notification_user_created (UserID, CreatedAt),
+  CONSTRAINT fk_notification_user FOREIGN KEY (UserID)
+    REFERENCES `user` (UserID) ON DELETE CASCADE
+) ENGINE=InnoDB;

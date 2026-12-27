@@ -6,7 +6,8 @@ The API uses MySQL. Create the database tables once before starting the API:
 2. Open `database/schema.sql` in MySQL Workbench and execute it. It creates the
    `culinary_archive_db` database and all tables used by the API.
    If the database already exists, run `database/migrations/20261227_recipe_visibility.sql`
-   once to add recipe visibility and assigned-instructor fields.
+   once to add recipe visibility and assigned-instructor fields, then run
+   `database/migrations/20261227_purge_notifications.sql` to add in-app notifications.
 3. Create `back/.env` from `.env.example` if you do not already have one. Set
    `DB_USER` and `DB_PASSWORD` to a MySQL account that can access the database.
    Replace `JWT_SECRET` with a long, private random value. Do not commit `.env`.

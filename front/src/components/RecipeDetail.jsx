@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BookmarkIcon,
   ChefHatIcon,
@@ -7,6 +7,7 @@ import {
   LockIcon,
   MessageCircleIcon,
   StarIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { useArchive } from "../contexts/ArchiveContext";
@@ -30,19 +31,28 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
     gradeRecipe,
     setActive,
     setRecipeVisibility,
+    deleteRecipe,
     categoryName,
     getRecipeIngredients,
     getRecipeSteps,
     getDuplicationLog,
     findRecipe,
   } = useArchive();
-  const recipe = findRecipe(initialRecipe.id) ?? initialRecipe;
+  const storedRecipe = findRecipe(initialRecipe.id);
+  const recipe = storedRecipe?.detailsLoaded ? storedRecipe : initialRecipe;
   const isOwner = Boolean(session && Number(recipe.submittedBy) === Number(session.userId));
   const [comment, setComment] = useState("");
   const [score, setScore] = useState(recipe.grade ? String(recipe.grade.score) : "");
   const [remark, setRemark] = useState(recipe.grade?.remark ?? "");
   const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [visibilityError, setVisibilityError] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteHoldRemaining, setDeleteHoldRemaining] = useState(0);
+  const [purgeFormOpen, setPurgeFormOpen] = useState(false);
+  const [purgeReason, setPurgeReason] = useState("");
+  const deleteHoldTimer = useRef(null);
+  const deleteHoldInterval = useRef(null);
   const liked = isLiked(recipe);
   const saved = isSaved(recipe);
   const publicRecipe = isPublic(recipe);
@@ -62,6 +72,47 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
     const numeric = Number(score);
     if (Number.isNaN(numeric) || numeric < 0 || numeric > 100) return;
     gradeRecipe(recipe.id, numeric, remark);
+  };
+  const stopDeleteHold = () => {
+    clearTimeout(deleteHoldTimer.current);
+    clearInterval(deleteHoldInterval.current);
+    deleteHoldTimer.current = null;
+    deleteHoldInterval.current = null;
+    setDeleteHoldRemaining(0);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(deleteHoldTimer.current);
+      clearInterval(deleteHoldInterval.current);
+    },
+    [],
+  );
+  const startDeleteHold = () => {
+    if (deleteBusy || deleteHoldTimer.current) return;
+    if (!purgeReason.trim()) {
+      setDeleteError("Enter a reason before confirming the purge.");
+      return;
+    }
+    const startedAt = Date.now();
+    setDeleteError("");
+    setDeleteHoldRemaining(5);
+    deleteHoldInterval.current = setInterval(() => {
+      setDeleteHoldRemaining(Math.max(0, Math.ceil(5 - (Date.now() - startedAt) / 1000)));
+    }, 100);
+    deleteHoldTimer.current = setTimeout(async () => {
+      clearInterval(deleteHoldInterval.current);
+      deleteHoldTimer.current = null;
+      deleteHoldInterval.current = null;
+      setDeleteHoldRemaining(0);
+      setDeleteBusy(true);
+      try {
+        await deleteRecipe(recipe.id, purgeReason.trim());
+        onClose();
+      } catch (error) {
+        setDeleteError(error.message || "Could not purge this recipe.");
+        setDeleteBusy(false);
+      }
+    }, 5000);
   };
   if (!canView(recipe)) {
     return (
@@ -323,6 +374,96 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
                     )}
                   </dd>
                 </div>
+                {can.moderate &&
+                  (recipe.visibility !== "Private" ||
+                    (session?.role === "faculty" &&
+                      Number(recipe.assignedFacultyId) === Number(session.userId))) && (
+                    <div className="sm:col-span-2 border-t border-red-200 pt-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPurgeFormOpen(true);
+                          setDeleteError("");
+                        }}
+                        className="flex items-center gap-2 rounded-lg border-2 border-[#a33] bg-[#ffe0e0] px-4 py-2 text-sm font-black text-[#8b1a1a]"
+                      >
+                        <Trash2Icon size={16} />
+                        Purge / delete recipe
+                      </button>
+                      {purgeFormOpen && (
+                        <form
+                          className="mt-4 rounded-xl border-2 border-red-200 bg-red-50 p-4"
+                          onSubmit={(event) => event.preventDefault()}
+                        >
+                          <h4 className="font-black text-[#8b1a1a]">Reason for purging</h4>
+                          <p className="mt-1 text-xs text-neutral-700">
+                            This reason will be sent to the recipe uploader in their Notifications page.
+                            Purging permanently deletes this recipe and its related ingredients and steps.
+                          </p>
+                          <label className="mt-3 block text-xs font-bold">
+                            Explain why this recipe is being removed
+                            <textarea
+                              required
+                              maxLength={2000}
+                              value={purgeReason}
+                              onChange={(event) => setPurgeReason(event.target.value)}
+                              className="field min-h-24 bg-white"
+                              placeholder="Enter a clear reason for the uploader"
+                            />
+                          </label>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onPointerDown={startDeleteHold}
+                              onPointerUp={stopDeleteHold}
+                              onPointerLeave={stopDeleteHold}
+                              onPointerCancel={stopDeleteHold}
+                              onKeyDown={(event) => {
+                                if (event.key === " " || event.key === "Enter") {
+                                  event.preventDefault();
+                                  if (!event.repeat) startDeleteHold();
+                                }
+                              }}
+                              onKeyUp={(event) => {
+                                if (event.key === " " || event.key === "Enter") stopDeleteHold();
+                              }}
+                              onBlur={stopDeleteHold}
+                              onContextMenu={(event) => event.preventDefault()}
+                              disabled={deleteBusy || !purgeReason.trim()}
+                              className="touch-none select-none rounded-lg border-2 border-[#a33] bg-[#ffe0e0] px-4 py-2 text-sm font-black text-[#8b1a1a] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {deleteBusy
+                                ? "Deleting..."
+                                : deleteHoldRemaining > 0
+                                  ? `Keep holding... ${deleteHoldRemaining}s`
+                                  : "Hold 5 seconds to confirm purge"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deleteBusy}
+                              onClick={() => {
+                                stopDeleteHold();
+                                setPurgeFormOpen(false);
+                                setPurgeReason("");
+                                setDeleteError("");
+                              }}
+                              className="rounded-lg border-2 border-black bg-white px-4 py-2 text-sm font-bold disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                          <p className="mt-2 text-xs text-neutral-600">
+                            Keep holding continuously for five seconds. Releasing early cancels the purge.
+                          </p>
+                        </form>
+                      )}
+                      {deleteError && (
+                        <p role="alert" className="mt-2 text-xs font-bold text-[#a33]">
+                          {deleteError}
+                        </p>
+                      )}
+                    </div>
+                  )}
               </dl>
             </section>
           )}
