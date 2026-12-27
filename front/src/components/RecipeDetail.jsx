@@ -246,6 +246,11 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
                           <span className="font-bold">{line.name}</span>
                           <span className="block text-[11px] text-neutral-600">
                             {line.categoryName}
+                            {line.ingredientType === "Regional Speciality" &&
+                              ` · ${line.originLocality || "Origin/locality not specified"}`}
+                          </span>
+                          <span className="mt-1 inline-flex rounded-full border border-[#f57696] bg-[#fff4f7] px-2 py-0.5 text-[10px] font-bold">
+                            {line.ingredientType || "Commercial"}
                           </span>
                         </td>
                         <td className="py-2 pr-2 text-right font-bold tabular-nums">

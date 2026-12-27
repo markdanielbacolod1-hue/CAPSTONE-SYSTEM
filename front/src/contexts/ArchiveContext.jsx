@@ -425,6 +425,9 @@ export function ArchiveProvider({ children }) {
       categoryId: Number(line.ingredientCategoryId) || null,
       quantity: Number(line.quantity),
       unit: line.unit,
+      originLocality:
+        line.ingredientType === "Regional Speciality" ? line.originLocality.trim() : null,
+      ingredientType: line.ingredientType,
     }))));
     form.append("steps", JSON.stringify(input.steps.map((step) => ({
       instruction: step.instruction.trim(),

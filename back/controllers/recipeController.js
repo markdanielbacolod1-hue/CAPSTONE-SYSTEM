@@ -2,6 +2,7 @@ const pool=require("../config/database"), asyncHandler=require("../utils/asyncHa
 const path=require("path"), fs=require("fs");
 const {isThirdYear,normaliseFullName}=require("../utils/studentYear");
 const {canAccessRecipe}=require("../utils/recipeAccess");
+const {validateIngredientMetadata}=require("../utils/ingredientMetadata");
 const fields=`r.RecipeID AS id,r.Title AS title,r.Description AS description,r.CategoryID AS categoryId,
  c.CategoryName AS categoryName,r.SubmittedBy AS submittedBy,u.FullName AS student,
  r.DishPhoto AS dishPhoto,r.PDFFile AS pdfFile,r.DateSubmitted AS submittedAt,r.Status AS status,
@@ -18,7 +19,7 @@ async function accessRecord(id){
 async function details(id,executor=pool){
  const [rows]=await executor.execute(`SELECT ${fields} FROM recipe r JOIN category c ON c.CategoryID=r.CategoryID JOIN \`user\` u ON u.UserID=r.SubmittedBy LEFT JOIN \`user\` rv ON rv.UserID=r.ReviewedBy LEFT JOIN \`user\` af ON af.UserID=r.AssignedFacultyID WHERE r.RecipeID=?`,[id]);
  if(!rows.length)return null;
- const [ings]=await executor.execute(`SELECT ri.RecipeIngredientID AS id,i.IngredientID AS ingredientId,i.IngredientName AS name,ri.Quantity AS quantity,ri.Unit AS unit,ic.category_name AS categoryName FROM recipe_ingredient ri JOIN ingredient i ON i.IngredientID=ri.IngredientID LEFT JOIN ingredient_categories ic ON ic.ingredient_category_id=i.ingredient_category_id WHERE ri.RecipeID=? ORDER BY i.IngredientName`,[id]);
+ const [ings]=await executor.execute(`SELECT ri.RecipeIngredientID AS id,i.IngredientID AS ingredientId,i.IngredientName AS name,ri.Quantity AS quantity,ri.Unit AS unit,ri.OriginLocality AS originLocality,ri.IngredientType AS ingredientType,ic.category_name AS categoryName FROM recipe_ingredient ri JOIN ingredient i ON i.IngredientID=ri.IngredientID LEFT JOIN ingredient_categories ic ON ic.ingredient_category_id=i.ingredient_category_id WHERE ri.RecipeID=? ORDER BY i.IngredientName`,[id]);
  const [steps]=await executor.execute("SELECT StepID AS id,StepNumber AS stepNumber,Instruction AS instruction FROM recipe_step WHERE RecipeID=? ORDER BY StepNumber",[id]);
  return {...rows[0],ingredients:ings,steps};
 }
@@ -77,6 +78,8 @@ exports.create=asyncHandler(async(req,res)=>{
  }
  let ing,st;try{ing=JSON.parse(ingredients);st=JSON.parse(steps);}catch{return res.status(400).json({message:"Ingredients and steps must be valid JSON arrays."});}
  if(!Array.isArray(ing)||!Array.isArray(st))return res.status(400).json({message:"Ingredients and steps must be arrays."});
+ const ingredientMetadataError=validateIngredientMetadata(ing);
+ if(ingredientMetadataError)return res.status(400).json({message:ingredientMetadataError});
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
@@ -91,7 +94,7 @@ exports.create=asyncHandler(async(req,res)=>{
    let ingredientId;
    if(found.length)ingredientId=found[0].IngredientID;
    else {const [created]=await conn.execute("INSERT INTO ingredient(IngredientName,ingredient_category_id) VALUES(?,?)",[item.name.trim(),item.categoryId||null]);ingredientId=created.insertId;}
-   await conn.execute("INSERT INTO recipe_ingredient(RecipeID,IngredientID,Quantity,Unit) VALUES(?,?,?,?)",[recipeId,ingredientId,Number(item.quantity)||0,String(item.unit||"").slice(0,20)]);
+   await conn.execute("INSERT INTO recipe_ingredient(RecipeID,IngredientID,Quantity,Unit,OriginLocality,IngredientType) VALUES(?,?,?,?,?,?)",[recipeId,ingredientId,Number(item.quantity)||0,String(item.unit||"").slice(0,20),item.ingredientType==="Regional Speciality"?item.originLocality.trim():null,item.ingredientType]);
   }
   for(let i=0;i<st.length;i++){if(st[i].instruction?.trim())await conn.execute("INSERT INTO recipe_step(RecipeID,StepNumber,Instruction) VALUES(?,?,?)",[recipeId,i+1,st[i].instruction.trim()]);}
   if(originalRecipeId) await conn.execute("INSERT INTO recipe_duplication_log(source_recipe_id,new_recipe_id,copied_by,override_reason) VALUES(?,?,?,?)",[originalRecipeId,recipeId,req.user.UserID,"Submitted as a revision."]);

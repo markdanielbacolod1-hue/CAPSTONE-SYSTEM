@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { canAccessRecipe } = require("../utils/recipeAccess");
+const { validateIngredientMetadata } = require("../utils/ingredientMetadata");
 const { isThirdYear, normaliseFullName } = require("../utils/studentYear");
 
 const privateSubject = {
@@ -47,4 +48,33 @@ test("third-year matching supports numeric and named forms", () => {
 test("faculty full-name matching ignores case and repeated whitespace", () => {
   assert.equal(normaliseFullName("  JoHN   DOE "), normaliseFullName("John Doe"));
   assert.notEqual(normaliseFullName("John Doe"), normaliseFullName("John"));
+});
+
+test("ingredient metadata requires locality only for regional specialities", () => {
+  assert.equal(
+    validateIngredientMetadata([
+      { name: "Tamarind", originLocality: "Northern Samar", ingredientType: "Regional Speciality" },
+      { name: "Cooking oil", originLocality: "", ingredientType: "Commercial" },
+      { name: "Salt", ingredientType: "Commercial" },
+    ]),
+    null,
+  );
+  assert.match(
+    validateIngredientMetadata([
+      { name: "Tamarind", originLocality: "", ingredientType: "Regional Speciality" },
+    ]),
+    /origin or locality/i,
+  );
+  assert.match(
+    validateIngredientMetadata([
+      { name: "Tamarind", originLocality: "Northern Samar", ingredientType: "Local" },
+    ]),
+    /Regional Speciality or Commercial/,
+  );
+  assert.match(
+    validateIngredientMetadata([
+      { name: "Tamarind", originLocality: "x".repeat(256), ingredientType: "Regional Speciality" },
+    ]),
+    /255 characters or fewer/,
+  );
 });

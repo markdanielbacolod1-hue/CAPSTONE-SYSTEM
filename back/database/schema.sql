@@ -51,6 +51,16 @@ CREATE TABLE IF NOT EXISTS ingredient_categories (
   UNIQUE KEY uq_ingredient_category_name (category_name)
 ) ENGINE=InnoDB;
 
+INSERT IGNORE INTO ingredient_categories (category_name, description) VALUES
+  ('Spices & Seasonings', 'Spices, herbs, and seasoning ingredients.'),
+  ('Produce', 'Fruits, vegetables, and other fresh produce.'),
+  ('Grains', 'Grains, cereals, flours, and grain products.'),
+  ('Proteins & Meats', 'Meat, seafood, eggs, and other protein ingredients.'),
+  ('Cooking Oils', 'Oils and fats used for cooking.'),
+  ('Condiments', 'Sauces, pastes, and other condiments.'),
+  ('Sweeteners', 'Sugar, syrups, and other sweeteners.'),
+  ('Beverages & Liquids', 'Drinks, stocks, and other liquid ingredients.');
+
 CREATE TABLE IF NOT EXISTS ingredient (
   IngredientID INT UNSIGNED NOT NULL AUTO_INCREMENT,
   IngredientName VARCHAR(200) NOT NULL,
@@ -116,6 +126,8 @@ CREATE TABLE IF NOT EXISTS recipe_ingredient (
   IngredientID INT UNSIGNED NOT NULL,
   Quantity DECIMAL(10, 2) NOT NULL DEFAULT 0,
   Unit VARCHAR(20) NOT NULL DEFAULT '',
+  OriginLocality VARCHAR(255) NULL,
+  IngredientType ENUM('Regional Speciality', 'Commercial') NOT NULL DEFAULT 'Commercial',
   PRIMARY KEY (RecipeIngredientID),
   KEY idx_recipe_ingredient_recipe (RecipeID),
   KEY idx_recipe_ingredient_ingredient (IngredientID),

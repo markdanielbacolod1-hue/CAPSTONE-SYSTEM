@@ -14,6 +14,8 @@ const blankIngredient = () => ({
   ingredientCategoryId: null,
   quantity: "",
   unit: "g",
+  originLocality: "",
+  ingredientType: "Commercial",
 });
 const blankStep = () => ({ key: key(), instruction: "" });
 export function SubmissionForm({ onSubmitted }) {
