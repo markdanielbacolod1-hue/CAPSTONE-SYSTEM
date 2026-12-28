@@ -49,6 +49,7 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleteHoldRemaining, setDeleteHoldRemaining] = useState(0);
+  const [deleteHoldProgress, setDeleteHoldProgress] = useState(0);
   const [purgeFormOpen, setPurgeFormOpen] = useState(false);
   const [purgeReason, setPurgeReason] = useState("");
   const deleteHoldTimer = useRef(null);
@@ -79,6 +80,7 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
     deleteHoldTimer.current = null;
     deleteHoldInterval.current = null;
     setDeleteHoldRemaining(0);
+    setDeleteHoldProgress(0);
   };
   useEffect(
     () => () => {
@@ -96,14 +98,18 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
     const startedAt = Date.now();
     setDeleteError("");
     setDeleteHoldRemaining(5);
+    setDeleteHoldProgress(0);
     deleteHoldInterval.current = setInterval(() => {
-      setDeleteHoldRemaining(Math.max(0, Math.ceil(5 - (Date.now() - startedAt) / 1000)));
-    }, 100);
+      const elapsed = Date.now() - startedAt;
+      setDeleteHoldRemaining(Math.max(0, Math.ceil(5 - elapsed / 1000)));
+      setDeleteHoldProgress(Math.min(100, (elapsed / 5000) * 100));
+    }, 50);
     deleteHoldTimer.current = setTimeout(async () => {
       clearInterval(deleteHoldInterval.current);
       deleteHoldTimer.current = null;
       deleteHoldInterval.current = null;
       setDeleteHoldRemaining(0);
+      setDeleteHoldProgress(100);
       setDeleteBusy(true);
       try {
         await deleteRecipe(recipe.id, purgeReason.trim());
@@ -111,6 +117,7 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
       } catch (error) {
         setDeleteError(error.message || "Could not purge this recipe.");
         setDeleteBusy(false);
+        setDeleteHoldProgress(0);
       }
     }, 5000);
   };
@@ -435,13 +442,23 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
                               onBlur={stopDeleteHold}
                               onContextMenu={(event) => event.preventDefault()}
                               disabled={deleteBusy || !purgeReason.trim()}
-                              className="touch-none select-none rounded-lg border-2 border-[#a33] bg-[#ffe0e0] px-4 py-2 text-sm font-black text-[#8b1a1a] disabled:cursor-not-allowed disabled:opacity-50"
+                              className={`relative isolate overflow-hidden touch-none select-none rounded-lg border-2 border-[#a33] bg-[#ffe0e0] px-4 py-2 text-sm font-black disabled:cursor-not-allowed disabled:opacity-50 ${deleteHoldProgress > 0 ? "text-white" : "text-[#8b1a1a]"}`}
                             >
-                              {deleteBusy
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 left-0 -z-10 bg-[#a33]"
+                                style={{
+                                  width: `${deleteHoldProgress}%`,
+                                  transition: "width 50ms linear",
+                                }}
+                              />
+                              <span className="relative">
+                                {deleteBusy
                                 ? "Deleting..."
                                 : deleteHoldRemaining > 0
                                   ? `Keep holding... ${deleteHoldRemaining}s`
                                   : "Hold 5 seconds to confirm purge"}
+                              </span>
                             </button>
                             <button
                               type="button"

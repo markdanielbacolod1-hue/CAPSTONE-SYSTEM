@@ -19,7 +19,7 @@ import { SubmissionForm } from "./SubmissionForm";
 import { CategoryManager } from "./CategoryManager";
 import { IngredientManager } from "./IngredientManager";
 import { ActivityLog } from "./ActivityLog";
-export function Dashboard({ role, onSignOut, onOpenRecipe }) {
+export function Dashboard({ role, onOpenRecipe }) {
   const { recipes, session, events, canView, categories, ingredientCategories, ingredients } =
     useArchive();
   const nav = getNavigation(role);
@@ -87,12 +87,6 @@ export function Dashboard({ role, onSignOut, onOpenRecipe }) {
               );
             })}
           </nav>
-          <div className="mt-10 border-t pt-5">
-            <p className="mb-2 text-xs font-black tracking-widest text-neutral-500">SYSTEM</p>
-            <button onClick={onSignOut} className="px-3 text-sm font-bold underline">
-              Log out
-            </button>
-          </div>
         </aside>
 
         <div className="min-w-0 flex-1 p-4 sm:p-8">

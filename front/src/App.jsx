@@ -122,7 +122,7 @@ function AppShell() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <Dashboard role={view} onSignOut={handleSignOut} onOpenRecipe={openRecipeById} />
+            <Dashboard role={view} onOpenRecipe={openRecipeById} />
           </motion.div>
         )}
       </AnimatePresence>
