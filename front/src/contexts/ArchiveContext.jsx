@@ -185,7 +185,12 @@ export function ArchiveProvider({ children }) {
   }, [mapRecipe]);
   const fetchRecipe = useCallback(async (recipeId) => {
     const row = await api(`/recipes/${recipeId}`);
-    const detail = mapRecipe(row);
+    const mappedDetail = mapRecipe(row);
+    const existing = recipes.find((recipe) => recipe.id === mappedDetail.id);
+    const detail = {
+      ...mappedDetail,
+      savedBy: existing?.savedBy ?? mappedDetail.savedBy,
+    };
     setRecipes((current) => {
       const exists = current.some((recipe) => recipe.id === detail.id);
       return exists
@@ -193,7 +198,7 @@ export function ArchiveProvider({ children }) {
         : [detail, ...current];
     });
     return detail;
-  }, [mapRecipe]);
+  }, [mapRecipe, recipes]);
   React.useEffect(() => {
     refreshArchive();
   }, [refreshArchive, session?.userId]);

@@ -102,7 +102,7 @@ export function IngredientRows({ rows, onChange, onAdd }) {
                     required
                     type="number"
                     min={0.01}
-                    step="any"
+                    step={0.01}
                     inputMode="decimal"
                     value={row.quantity}
                     onChange={(event) => update(row.key, { quantity: event.target.value })}

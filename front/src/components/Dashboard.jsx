@@ -67,7 +67,7 @@ export function Dashboard({ role, onOpenRecipe }) {
   return (
     <main className="min-h-screen bg-[#fffafb]">
       <div className="mx-auto flex max-w-[1440px]">
-        <aside className="hidden min-h-[calc(100vh-68px)] w-64 shrink-0 border-r-2 border-[#f57696] bg-white p-5 lg:block">
+        <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-64 shrink-0 self-start overflow-y-auto border-r-2 border-[#f57696] bg-white p-5 lg:block">
           <p className="mb-5 text-xs font-black tracking-widest text-neutral-500">
             {admin ? "SYSTEM CONTROL" : member ? "MY ACTIVITY" : student ? "MY WORK" : "OVERVIEW"}
           </p>
@@ -103,7 +103,7 @@ export function Dashboard({ role, onOpenRecipe }) {
               <h1 className="page-title">{heading}</h1>
               <p className="text-sm text-neutral-600">{subtitle}</p>
             </div>
-            {student && (
+            {student && tab !== "submit" && (
               <button onClick={() => setTab("submit")} className="primary-action w-auto! px-4!">
                 <FilePlus2Icon size={18} />
                 Submit new output
@@ -111,7 +111,10 @@ export function Dashboard({ role, onOpenRecipe }) {
             )}
           </div>
 
-          <nav className="mb-6 flex flex-wrap gap-2 lg:hidden" aria-label="Section tabs">
+          <nav
+            className="sticky top-[68px] z-20 -mx-4 mb-6 flex flex-wrap gap-2 bg-[#fffafb] px-4 py-3 sm:-mx-8 sm:px-8 lg:hidden"
+            aria-label="Section tabs"
+          >
             {nav.map((item) => (
               <button
                 key={item.id}
