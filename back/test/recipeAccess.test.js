@@ -9,6 +9,7 @@ const privateSubject = {
   AssignedFacultyID: 22,
   Status: "Pending",
   Visibility: "Private",
+  IsSubjectSubmission: 1,
   is_active: 1,
 };
 const student = { UserID: 11, Role: "Student" };
@@ -23,14 +24,37 @@ test("private subject access is limited to uploader and assigned instructor", ()
 });
 
 test("private non-subject recipes are only visible to their uploader", () => {
-  const privateRecipe = { ...privateSubject, AssignedFacultyID: null, Status: "Approved" };
+  const privateRecipe = {
+    ...privateSubject,
+    IsSubjectSubmission: 0,
+    AssignedFacultyID: null,
+    Status: "Approved",
+  };
   assert.equal(canAccessRecipe(privateRecipe, student), true);
   assert.equal(canAccessRecipe(privateRecipe, assignedFaculty), false);
   assert.equal(canAccessRecipe(privateRecipe, { UserID: 24, Role: "Admin" }), false);
 });
 
+test("pending private non-subject recipes are accessible to reviewers but private after review", () => {
+  const pendingPrivateRecipe = {
+    ...privateSubject,
+    IsSubjectSubmission: 0,
+    AssignedFacultyID: null,
+  };
+  const approvedPrivateRecipe = { ...pendingPrivateRecipe, Status: "Approved" };
+  assert.equal(canAccessRecipe(pendingPrivateRecipe, assignedFaculty), true);
+  assert.equal(canAccessRecipe(pendingPrivateRecipe, { UserID: 24, Role: "Admin" }), true);
+  assert.equal(canAccessRecipe(approvedPrivateRecipe, assignedFaculty), false);
+  assert.equal(canAccessRecipe(approvedPrivateRecipe, { UserID: 24, Role: "Admin" }), false);
+});
+
 test("public recipes require approval for public access but remain reviewable by faculty", () => {
-  const pending = { ...privateSubject, AssignedFacultyID: null, Visibility: "Public" };
+  const pending = {
+    ...privateSubject,
+    IsSubjectSubmission: 0,
+    AssignedFacultyID: null,
+    Visibility: "Public",
+  };
   const approved = { ...pending, Status: "Approved" };
   assert.equal(canAccessRecipe(pending, null), false);
   assert.equal(canAccessRecipe(pending, { UserID: 23, Role: "Faculty" }), true);

@@ -33,7 +33,7 @@ exports.list=asyncHandler(async(req,res)=>{
   clauses.push("((r.Visibility='Public' AND r.Status='Approved' AND r.is_active=1) OR r.SubmittedBy=?)");
   args.push(req.user.UserID);
  }else{
-  clauses.push("(r.Visibility='Public' OR r.SubmittedBy=? OR (r.AssignedFacultyID=? AND ?='Faculty'))");
+  clauses.push("(r.Visibility='Public' OR r.SubmittedBy=? OR (r.Visibility='Private' AND r.IsSubjectSubmission=0 AND r.Status='Pending') OR (r.AssignedFacultyID=? AND ?='Faculty'))");
   args.push(req.user.UserID,req.user.UserID,req.user.Role);
  }
  if(status){clauses.push("r.Status=?");args.push(status);}
@@ -46,7 +46,7 @@ exports.list=asyncHandler(async(req,res)=>{
 exports.get=asyncHandler(async(req,res)=>{
  const recipe=await details(req.params.id);
  if(!recipe)return res.status(404).json({message:"Recipe not found."});
- const record={SubmittedBy:recipe.submittedBy,Status:recipe.status,Visibility:recipe.visibility,is_active:recipe.active,AssignedFacultyID:recipe.assignedFacultyId};
+ const record={SubmittedBy:recipe.submittedBy,Status:recipe.status,Visibility:recipe.visibility,is_active:recipe.active,IsSubjectSubmission:recipe.subjectOnly,AssignedFacultyID:recipe.assignedFacultyId};
  if(!canAccessRecipe(record,req.user))return res.status(404).json({message:"Recipe not found."});
  res.json(recipe);
 });
@@ -64,7 +64,7 @@ exports.file=asyncHandler(async(req,res)=>{
 exports.create=asyncHandler(async(req,res)=>{
  const {title,description,categoryId,prepTime=0,cookTime=0,ingredients="[]",steps="[]",originalRecipeId,submissionType="Public",facultyName="",classId=""}=req.body;
  if(!title?.trim()||!categoryId||!req.files?.dishPhoto?.[0]||!req.files?.pdfFile?.[0])return res.status(400).json({message:"Title, category, dish image, and PDF are required."});
- if(!["Public","Subject"].includes(submissionType))return res.status(400).json({message:"Choose a valid submission type."});
+ if(!["Public","Private","Subject"].includes(submissionType))return res.status(400).json({message:"Choose a valid recipe visibility or subject submission type."});
  let assignedFacultyId=null;
  let subjectClassId=null;
  if(submissionType==="Subject"){
@@ -89,7 +89,7 @@ exports.create=asyncHandler(async(req,res)=>{
  try{
   await conn.beginTransaction();
   const photo=path.posix.join("images",req.files.dishPhoto[0].filename),pdf=path.posix.join("pdfs",req.files.pdfFile[0].filename);
-  const visibility=submissionType==="Subject"?"Private":"Public";
+  const visibility=submissionType==="Public"?"Public":"Private";
   const [r]=await conn.execute(`INSERT INTO recipe(Title,Description,CategoryID,SubmittedBy,DishPhoto,PDFFile,Status,Visibility,IsSubjectSubmission,AssignedFacultyID,SubjectClassID,prep_time_minutes,cook_time_minutes,is_copy,original_recipe_id) VALUES(?,?,?,?,?,?,'Pending',?,?,?,?,?,?,?,?)`,
   [title.trim(),description||null,categoryId,req.user.UserID,photo,pdf,visibility,submissionType==="Subject"?1:0,assignedFacultyId,subjectClassId,Number(prepTime)||0,Number(cookTime)||0,originalRecipeId?1:0,originalRecipeId||null]);
   const recipeId=r.insertId;
@@ -135,7 +135,7 @@ exports.review=asyncHandler(async(req,res)=>{
  if(!["Pending","Approved","Rejected"].includes(status))return res.status(400).json({message:"Invalid recipe status."});
  const recipe=await accessRecord(req.params.id);
  if(!recipe)return res.status(404).json({message:"Recipe not found."});
- if(recipe.Visibility==="Private"&&!(req.user.Role==="Faculty"&&recipe.AssignedFacultyID===req.user.UserID))return res.status(404).json({message:"Recipe not found."});
+ if(!canAccessRecipe(recipe,req.user))return res.status(404).json({message:"Recipe not found."});
  if(recipe.IsSubjectSubmission&&!(req.user.Role==="Faculty"&&recipe.AssignedFacultyID===req.user.UserID))return res.status(403).json({message:"Only the assigned instructor can review this subject submission."});
  const [r]=await pool.execute("UPDATE recipe SET Status=?,ReviewedBy=?,DateReviewed=NOW(),Remarks=? WHERE RecipeID=?",[status,req.user.UserID,remarks||null,req.params.id]);
  if(!r.affectedRows)return res.status(404).json({message:"Recipe not found."});
@@ -145,7 +145,6 @@ exports.review=asyncHandler(async(req,res)=>{
 exports.setActive=asyncHandler(async(req,res)=>{
  const recipe=await accessRecord(req.params.id);
  if(!recipe||!canAccessRecipe(recipe,req.user))return res.status(404).json({message:"Recipe not found."});
- if(recipe.Visibility==="Private"&&!(req.user.Role==="Faculty"&&recipe.AssignedFacultyID===req.user.UserID))return res.status(404).json({message:"Recipe not found."});
  const [r]=await pool.execute("UPDATE recipe SET is_active=? WHERE RecipeID=?",[req.body.active?1:0,req.params.id]);
  if(!r.affectedRows)return res.status(404).json({message:"Recipe not found."});
  await audit(req.user.UserID,"VISIBILITY","Recipe",req.params.id,`Set recipe visibility to ${req.body.active?"active":"inactive"}.`);

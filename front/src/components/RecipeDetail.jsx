@@ -89,6 +89,13 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
     },
     [],
   );
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose]);
   const startDeleteHold = () => {
     if (deleteBusy || deleteHoldTimer.current) return;
     if (!purgeReason.trim()) {
@@ -371,7 +378,9 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
                     {recipe.visibility === "Private"
                       ? recipe.subjectOnly
                         ? "Only the uploader and assigned instructor can access this private recipe."
-                        : "Only the uploader can access this private recipe."
+                        : recipe.status === "Pending"
+                          ? "Faculty and administrator reviewers can access this pending private recipe. After review, only the uploader can access it."
+                          : "Only the uploader can access this private recipe."
                       : publicRecipe
                         ? "Shown in the public archive."
                         : recipe.status === "Pending"

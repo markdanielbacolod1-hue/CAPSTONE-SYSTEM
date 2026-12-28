@@ -46,9 +46,13 @@ export function ActivityLog() {
       {loading ? (
         <p className="mt-5">Loading activity…</p>
       ) : (
-        <div className="mt-5 overflow-x-auto">
+        <div
+          className={`mt-5 overflow-x-auto ${
+            activityLogs.length > 10 ? "max-h-[32rem] overflow-y-auto" : ""
+          }`}
+        >
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-[#fbd2dd] text-xs uppercase">
+            <thead className="sticky top-0 z-10 bg-[#fbd2dd] text-xs uppercase">
               <tr>
                 <th className="p-3">Date / time</th>
                 <th className="p-3">User</th>

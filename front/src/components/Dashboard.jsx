@@ -217,7 +217,6 @@ function getNavigation(role) {
   if (role === "member")
     return [
       { id: "overview", label: "Overview", icon: LayoutDashboardIcon },
-      { id: "notifications", label: "Notifications", icon: BellIcon },
       { id: "recipes", label: "Recipes", icon: BookOpenCheckIcon },
       { id: "saved", label: "Saved recipes", icon: BookmarkIcon },
       { id: "liked", label: "Liked recipes", icon: HeartIcon },
@@ -504,9 +503,13 @@ function DuplicationLogTable({ onOpenRecipe }) {
         Every repository check, including submissions that were blocked. These are not approval
         decisions.
       </p>
-      <div className="mt-4 overflow-x-auto rounded-xl border border-[#f57696] bg-white">
+      <div
+        className={`mt-4 overflow-x-auto rounded-xl border border-[#f57696] bg-white ${
+          rows.length > 10 ? "max-h-[32rem] overflow-y-auto" : ""
+        }`}
+      >
         <table className="min-w-full text-left text-sm">
-          <thead className="bg-[#fbd2dd] text-xs uppercase">
+          <thead className="sticky top-0 z-10 bg-[#fbd2dd] text-xs uppercase">
             <tr>
               <th className="p-3">Submitted title</th>
               <th className="p-3">Student</th>

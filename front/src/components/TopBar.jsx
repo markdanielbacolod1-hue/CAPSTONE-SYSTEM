@@ -21,6 +21,13 @@ export function TopBar({
     logoutHoldInterval.current = null;
     setLogoutHoldProgress(0);
   };
+  useEffect(() => {
+    clearTimeout(logoutHoldTimer.current);
+    clearInterval(logoutHoldInterval.current);
+    logoutHoldTimer.current = null;
+    logoutHoldInterval.current = null;
+    setLogoutHoldProgress(0);
+  }, [signedIn]);
   useEffect(
     () => () => {
       clearTimeout(logoutHoldTimer.current);

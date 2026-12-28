@@ -256,6 +256,9 @@ export function ArchiveProvider({ children }) {
         session.role === "faculty" &&
         Number(recipe.assignedFacultyId) === Number(session.userId);
       if (isOwner || isAssignedFaculty) return true;
+      if (recipe.status === "Pending" && recipe.visibility === "Private" && !recipe.subjectOnly) {
+        return moderate;
+      }
       return recipe.visibility !== "Private" && moderate;
     },
     [moderate, session],

@@ -19,13 +19,14 @@ The API uses MySQL. Create the database tables once before starting the API:
    npm run dev
    ```
 
-Third-year students can submit a recipe for a subject by entering the assigned
-faculty member's full name (matched case-insensitively) and class ID. The assigned instructor
-reviews that private submission; other recipes are submitted as public and
-require faculty approval. After approval, the uploader can change a recipe's
-visibility. Private subject recipes are accessible only to their uploader and
-assigned instructor; an unassigned administrator cannot view them. Private
-recipe files are served only after the API verifies access.
+Students can submit recipes as public or private; faculty review is required
+for both. A regular private recipe is visible to reviewers while pending and
+only to its uploader after review unless the uploader makes it public. Third-year
+students can also submit a recipe for a subject by entering the assigned
+faculty member's full name (matched case-insensitively) and class ID. Only the
+uploader and assigned instructor can access a subject-private recipe; an
+unassigned administrator cannot view it. Private recipe files are served only
+after the API verifies access.
 
 The API listens on `http://localhost:5000`. Check the database connection at
 `http://localhost:5000/api/health`; a successful response includes

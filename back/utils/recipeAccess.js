@@ -6,7 +6,16 @@ function canAccessRecipe(recipe, user) {
   if (isPublic) return true;
   if (!user) return false;
   if (recipe.SubmittedBy === user.UserID) return true;
-  if (user.Role === "Faculty" && recipe.AssignedFacultyID === user.UserID) return true;
+  if (recipe.IsSubjectSubmission) {
+    return user.Role === "Faculty" && recipe.AssignedFacultyID === user.UserID;
+  }
+  if (
+    recipe.Visibility === "Private" &&
+    recipe.Status === "Pending" &&
+    ["Faculty", "Admin"].includes(user.Role)
+  ) {
+    return true;
+  }
   return ["Faculty", "Admin"].includes(user.Role) && recipe.Visibility === "Public";
 }
 

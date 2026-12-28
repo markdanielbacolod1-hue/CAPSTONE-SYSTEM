@@ -211,51 +211,52 @@ export function SubmissionForm({ onSubmitted }) {
             </select>
           </label>
         </div>
-        {isThirdYear && (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-bold">
-              Submission type
-              <select
-                value={submissionType}
-                onChange={(event) => setSubmissionType(event.target.value)}
-                className="field"
-              >
-                <option value="Public">Public recipe</option>
-                <option value="Subject">For a subject (private)</option>
-              </select>
-            </label>
-            {submissionType === "Subject" && (
-              <>
-                <label className="text-sm font-bold">
-                  Faculty member / instructor full name
-                  <input
-                    required
-                    value={facultyName}
-                    onChange={(event) => setFacultyName(event.target.value)}
-                    className="field"
-                    placeholder="Enter the instructor's full name"
-                    autoComplete="name"
-                  />
-                </label>
-                <label className="text-sm font-bold">
-                  Class ID
-                  <input
-                    required
-                    maxLength={100}
-                    value={classId}
-                    onChange={(event) => setClassId(event.target.value)}
-                    className="field"
-                    placeholder="Enter the class ID"
-                  />
-                </label>
-              </>
-            )}
-          </div>
-        )}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-bold">
+            Recipe visibility
+            <select
+              value={submissionType}
+              onChange={(event) => setSubmissionType(event.target.value)}
+              className="field"
+            >
+              <option value="Public">Public recipe</option>
+              <option value="Private">Private recipe</option>
+              {isThirdYear && <option value="Subject">For a subject (private)</option>}
+            </select>
+          </label>
+          {submissionType === "Subject" && (
+            <>
+              <label className="text-sm font-bold">
+                Faculty member / instructor full name
+                <input
+                  required
+                  value={facultyName}
+                  onChange={(event) => setFacultyName(event.target.value)}
+                  className="field"
+                  placeholder="Enter the instructor's full name"
+                  autoComplete="name"
+                />
+              </label>
+              <label className="text-sm font-bold">
+                Class ID
+                <input
+                  required
+                  maxLength={100}
+                  value={classId}
+                  onChange={(event) => setClassId(event.target.value)}
+                  className="field"
+                  placeholder="Enter the class ID"
+                />
+              </label>
+            </>
+          )}
+        </div>
         <p className="mt-3 text-xs text-neutral-600">
           {submissionType === "Subject"
             ? "The assigned instructor and you can access this private submission. It can be made public after approval."
-            : "Faculty approval is required. After approval, you can change the recipe between public and private."}
+            : submissionType === "Private"
+              ? "Faculty can review this private submission."
+              : "Faculty approval is required."}
         </p>
 
         <label className="mt-4 block text-sm font-bold">
