@@ -7,6 +7,7 @@ const fields=`r.RecipeID AS id,r.Title AS title,r.Description AS description,r.C
  c.CategoryName AS categoryName,r.SubmittedBy AS submittedBy,u.FullName AS student,
  r.DishPhoto AS dishPhoto,r.PDFFile AS pdfFile,r.DateSubmitted AS submittedAt,r.Status AS status,
  r.Visibility AS visibility,r.IsSubjectSubmission AS subjectOnly,r.AssignedFacultyID AS assignedFacultyId,
+ r.SubjectClassID AS classId,
  af.FullName AS assignedFacultyName,r.ReviewedBy AS reviewedBy,rv.FullName AS reviewer,
  r.DateReviewed AS reviewedAt,r.Remarks AS reviewRemarks,
  r.prep_time_minutes AS prepTime,r.cook_time_minutes AS cookTime,r.total_duration_minutes AS totalDuration,
@@ -61,13 +62,17 @@ exports.file=asyncHandler(async(req,res)=>{
  res.sendFile(filePath);
 });
 exports.create=asyncHandler(async(req,res)=>{
- const {title,description,categoryId,prepTime=0,cookTime=0,ingredients="[]",steps="[]",originalRecipeId,submissionType="Public",facultyName=""}=req.body;
+ const {title,description,categoryId,prepTime=0,cookTime=0,ingredients="[]",steps="[]",originalRecipeId,submissionType="Public",facultyName="",classId=""}=req.body;
  if(!title?.trim()||!categoryId||!req.files?.dishPhoto?.[0]||!req.files?.pdfFile?.[0])return res.status(400).json({message:"Title, category, dish image, and PDF are required."});
  if(!["Public","Subject"].includes(submissionType))return res.status(400).json({message:"Choose a valid submission type."});
  let assignedFacultyId=null;
+ let subjectClassId=null;
  if(submissionType==="Subject"){
   const [students]=await pool.execute("SELECT YearLevel FROM student WHERE UserID=?",[req.user.UserID]);
   if(!students.length||!isThirdYear(students[0].YearLevel))return res.status(403).json({message:"Only third-year students can submit a recipe for a subject."});
+  subjectClassId=String(classId||"").trim();
+  if(!subjectClassId)return res.status(400).json({message:"Enter the class ID for this subject submission."});
+  if(subjectClassId.length>100)return res.status(400).json({message:"The class ID must be 100 characters or fewer."});
   const requestedName=normaliseFullName(facultyName);
   if(!requestedName)return res.status(400).json({message:"Enter the faculty member's full name."});
   const [faculty]=await pool.execute("SELECT UserID,FullName FROM `user` WHERE Role='Faculty'");
@@ -85,8 +90,8 @@ exports.create=asyncHandler(async(req,res)=>{
   await conn.beginTransaction();
   const photo=path.posix.join("images",req.files.dishPhoto[0].filename),pdf=path.posix.join("pdfs",req.files.pdfFile[0].filename);
   const visibility=submissionType==="Subject"?"Private":"Public";
-  const [r]=await conn.execute(`INSERT INTO recipe(Title,Description,CategoryID,SubmittedBy,DishPhoto,PDFFile,Status,Visibility,IsSubjectSubmission,AssignedFacultyID,prep_time_minutes,cook_time_minutes,is_copy,original_recipe_id) VALUES(?,?,?,?,?,?,'Pending',?,?,?,?,?,?,?)`,
-  [title.trim(),description||null,categoryId,req.user.UserID,photo,pdf,visibility,submissionType==="Subject"?1:0,assignedFacultyId,Number(prepTime)||0,Number(cookTime)||0,originalRecipeId?1:0,originalRecipeId||null]);
+  const [r]=await conn.execute(`INSERT INTO recipe(Title,Description,CategoryID,SubmittedBy,DishPhoto,PDFFile,Status,Visibility,IsSubjectSubmission,AssignedFacultyID,SubjectClassID,prep_time_minutes,cook_time_minutes,is_copy,original_recipe_id) VALUES(?,?,?,?,?,?,'Pending',?,?,?,?,?,?,?,?)`,
+  [title.trim(),description||null,categoryId,req.user.UserID,photo,pdf,visibility,submissionType==="Subject"?1:0,assignedFacultyId,subjectClassId,Number(prepTime)||0,Number(cookTime)||0,originalRecipeId?1:0,originalRecipeId||null]);
   const recipeId=r.insertId;
   for(const item of ing){
    if(!item.name?.trim())continue;

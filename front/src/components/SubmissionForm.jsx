@@ -45,6 +45,7 @@ export function SubmissionForm({ onSubmitted }) {
   const [cookTime, setCookTime] = useState("");
   const [submissionType, setSubmissionType] = useState("Public");
   const [facultyName, setFacultyName] = useState("");
+  const [classId, setClassId] = useState("");
   const [ingredients, setIngredients] = useState(() => [
     blankIngredient(),
     blankIngredient(),
@@ -108,6 +109,7 @@ export function SubmissionForm({ onSubmitted }) {
     setCookTime("");
     setSubmissionType("Public");
     setFacultyName("");
+    setClassId("");
     setIngredients([blankIngredient(), blankIngredient(), blankIngredient()]);
     setSteps([blankStep(), blankStep()]);
     setOrigin("Original");
@@ -135,6 +137,7 @@ export function SubmissionForm({ onSubmitted }) {
       cookTime: cook,
       submissionType,
       facultyName,
+      classId,
       origin,
       originNote,
       originalRecipeId,
@@ -222,17 +225,30 @@ export function SubmissionForm({ onSubmitted }) {
               </select>
             </label>
             {submissionType === "Subject" && (
-              <label className="text-sm font-bold">
-                Faculty member / instructor full name
-                <input
-                  required
-                  value={facultyName}
-                  onChange={(event) => setFacultyName(event.target.value)}
-                  className="field"
-                  placeholder="Enter the instructor's full name"
-                  autoComplete="name"
-                />
-              </label>
+              <>
+                <label className="text-sm font-bold">
+                  Faculty member / instructor full name
+                  <input
+                    required
+                    value={facultyName}
+                    onChange={(event) => setFacultyName(event.target.value)}
+                    className="field"
+                    placeholder="Enter the instructor's full name"
+                    autoComplete="name"
+                  />
+                </label>
+                <label className="text-sm font-bold">
+                  Class ID
+                  <input
+                    required
+                    maxLength={100}
+                    value={classId}
+                    onChange={(event) => setClassId(event.target.value)}
+                    className="field"
+                    placeholder="Enter the class ID"
+                  />
+                </label>
+              </>
             )}
           </div>
         )}

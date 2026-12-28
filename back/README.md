@@ -6,7 +6,8 @@ The API uses MySQL. Create the database tables once before starting the API:
 2. Open `database/schema.sql` in MySQL Workbench and execute it. It creates the
    `culinary_archive_db` database and all tables used by the API.
    For an existing database, run any unapplied migration from `database/migrations/`
-   once, in order: recipe visibility, purge notifications, then ingredient details.
+   once, in order: recipe visibility, purge notifications, ingredient details,
+   then subject class ID.
 3. Create `back/.env` from `.env.example` if you do not already have one. Set
    `DB_USER` and `DB_PASSWORD` to a MySQL account that can access the database.
    Replace `JWT_SECRET` with a long, private random value. Do not commit `.env`.
@@ -19,7 +20,7 @@ The API uses MySQL. Create the database tables once before starting the API:
    ```
 
 Third-year students can submit a recipe for a subject by entering the assigned
-faculty member's full name (matched case-insensitively). The assigned instructor
+faculty member's full name (matched case-insensitively) and class ID. The assigned instructor
 reviews that private submission; other recipes are submitted as public and
 require faculty approval. After approval, the uploader can change a recipe's
 visibility. Private subject recipes are accessible only to their uploader and

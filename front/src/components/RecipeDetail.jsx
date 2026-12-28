@@ -345,6 +345,9 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
                       Assigned instructor: {recipe.assignedFacultyName}
                     </dd>
                   )}
+                  {recipe.subjectOnly && recipe.classId && (
+                    <dd className="mt-1 text-xs text-neutral-600">Class ID: {recipe.classId}</dd>
+                  )}
                   <dd className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-600">
                     <span>{recipe.active ? "Active in archive" : "Inactive in archive"}</span>
                     {can.moderate && (

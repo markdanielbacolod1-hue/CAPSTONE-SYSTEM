@@ -424,6 +424,7 @@ export function ArchiveProvider({ children }) {
     form.append("submissionType", input.submissionType || "Public");
     if (input.submissionType === "Subject") {
       form.append("facultyName", input.facultyName.trim());
+      form.append("classId", input.classId.trim());
     }
     form.append("ingredients", JSON.stringify(input.ingredients.map((line) => ({
       name: line.name.trim(),
