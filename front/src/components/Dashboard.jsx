@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIcon,
   BellIcon,
@@ -10,6 +10,7 @@ import {
   HeartIcon,
   LayoutDashboardIcon,
   TagsIcon,
+  Trash2Icon,
   UsersRoundIcon,
 } from "lucide-react";
 import { useArchive } from "../contexts/ArchiveContext";
@@ -97,7 +98,7 @@ export function Dashboard({ role, onOpenRecipe }) {
             </div>
           )}
 
-          <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
+          <div className="mb-7 flex flex-wrap items-start justify-between gap-4 border-b border-[#f57696] pb-4">
             <div>
               <p className="eyebrow">{workspace}</p>
               <h1 className="page-title">{heading}</h1>
@@ -217,7 +218,6 @@ function getNavigation(role) {
   if (role === "member")
     return [
       { id: "overview", label: "Overview", icon: LayoutDashboardIcon },
-      { id: "recipes", label: "Recipes", icon: BookOpenCheckIcon },
       { id: "saved", label: "Saved recipes", icon: BookmarkIcon },
       { id: "liked", label: "Liked recipes", icon: HeartIcon },
     ];
@@ -238,10 +238,11 @@ function getNavigation(role) {
   ];
 }
 function NotificationsPage() {
-  const { notifications, fetchNotifications, markNotificationRead } = useArchive();
+  const { notifications, fetchNotifications, markNotificationRead, deleteNotification } = useArchive();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [savingId, setSavingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   useEffect(() => {
     let active = true;
     fetchNotifications()
@@ -264,6 +265,17 @@ function NotificationsPage() {
       setError(err.message || "Unable to mark notification as read.");
     } finally {
       setSavingId(null);
+    }
+  };
+  const removeNotification = async (id) => {
+    setDeletingId(id);
+    setError("");
+    try {
+      await deleteNotification(id);
+    } catch (err) {
+      setError(err.message || "Unable to delete notification.");
+    } finally {
+      setDeletingId(null);
     }
   };
   return (
@@ -308,16 +320,23 @@ function NotificationsPage() {
                       {new Date(notification.createdAt).toLocaleString()}
                     </p>
                   </div>
-                  {unread && (
-                    <button
-                      type="button"
-                      onClick={() => markRead(notification.id)}
-                      disabled={savingId === notification.id}
-                      className="rounded-lg border-2 border-black px-3 py-1.5 text-xs font-black disabled:opacity-50"
-                    >
-                      {savingId === notification.id ? "Saving..." : "Mark as read"}
-                    </button>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {unread && (
+                      <button
+                        type="button"
+                        onClick={() => markRead(notification.id)}
+                        disabled={savingId !== null || deletingId !== null}
+                        className="rounded-lg border-2 border-black px-3 py-1.5 text-xs font-black disabled:opacity-50"
+                      >
+                        {savingId === notification.id ? "Saving..." : "Mark as read"}
+                      </button>
+                    )}
+                    <HoldDeleteNotification
+                      disabled={savingId !== null || (deletingId !== null && deletingId !== notification.id)}
+                      deleting={deletingId === notification.id}
+                      onDelete={() => removeNotification(notification.id)}
+                    />
+                  </div>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-neutral-700">
                   {notification.message}
@@ -334,6 +353,85 @@ function NotificationsPage() {
         </div>
       )}
     </section>
+  );
+}
+function HoldDeleteNotification({ disabled, deleting, onDelete }) {
+  const [progress, setProgress] = useState(0);
+  const holdTimer = useRef(null);
+  const holdInterval = useRef(null);
+  const stopHold = () => {
+    if (!holdTimer.current) return;
+    clearTimeout(holdTimer.current);
+    clearInterval(holdInterval.current);
+    holdTimer.current = null;
+    holdInterval.current = null;
+    setProgress(0);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(holdTimer.current);
+      clearInterval(holdInterval.current);
+    },
+    [],
+  );
+  const startHold = () => {
+    if (disabled || deleting || holdTimer.current) return;
+    const startedAt = Date.now();
+    setProgress(0);
+    holdInterval.current = setInterval(() => {
+      setProgress(Math.min(100, ((Date.now() - startedAt) / 1500) * 100));
+    }, 50);
+    holdTimer.current = setTimeout(async () => {
+      clearInterval(holdInterval.current);
+      holdInterval.current = null;
+      holdTimer.current = null;
+      setProgress(100);
+      try {
+        await onDelete();
+      } finally {
+        setProgress(0);
+      }
+    }, 1500);
+  };
+  return (
+    <button
+      type="button"
+      title="Hold to Delete"
+      aria-label={deleting ? "Deleting notification" : "Hold to delete notification"}
+      onPointerDown={startHold}
+      onPointerUp={stopHold}
+      onPointerLeave={stopHold}
+      onPointerCancel={stopHold}
+      onKeyDown={(event) => {
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          if (!event.repeat) startHold();
+        }
+      }}
+      onKeyUp={(event) => {
+        if (event.key === " " || event.key === "Enter") stopHold();
+      }}
+      onBlur={stopHold}
+      onContextMenu={(event) => event.preventDefault()}
+      disabled={disabled || deleting}
+      className={`relative isolate overflow-hidden touch-none select-none rounded-lg border-2 border-[#a33] bg-[#ffe0e0] px-3 py-1.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${
+        progress > 0 ? "text-black" : "text-[#bb2424]"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 -z-10 bg-[#a33]"
+        style={{ width: `${progress}%`, transition: "width 50ms linear" }}
+      />
+      <span className="relative inline-flex items-center gap-1">
+        <Trash2Icon size={13} />
+        {deleting
+          ? "Deleting..."
+          : progress > 0
+            ? `Holding ${Math.max(0, (1.5 * (1 - progress / 100)).toFixed(1))}s`
+            : "Hold 1.5s to delete"}
+      </span>
+    </button>
   );
 }
 function Overview({ role, counts, onViewAll, onOpenRecipe }) {
@@ -362,7 +460,7 @@ function Overview({ role, counts, onViewAll, onOpenRecipe }) {
           [
             "RECIPES",
             String(recipes.length),
-            `${recipes.filter((recipe) => !recipe.active).length} inactive`,
+            `${recipes.filter((recipe) => recipe.active).length} active · ${recipes.filter((recipe) => !recipe.active).length} inactive`,
           ],
           ["AUDIT EVENTS", String(counts.events), "recorded activity"],
         ]

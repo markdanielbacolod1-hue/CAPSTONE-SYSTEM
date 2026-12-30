@@ -356,8 +356,11 @@ export function ArchiveProvider({ children }) {
       method: "PATCH",
       body: { visibility },
     });
-    await refreshArchive();
-  }, [refreshArchive]);
+    updateRecipe(recipeId, (recipe) => ({
+      ...recipe,
+      visibility,
+    }));
+  }, [updateRecipe]);
   const deleteRecipe = useCallback(async (recipeId, reason) => {
     if (!session || !["faculty", "admin"].includes(session.role)) {
       throw new Error("Only faculty and administrators can purge recipes.");
@@ -378,6 +381,12 @@ export function ArchiveProvider({ children }) {
           ? { ...notification, readAt: new Date().toISOString() }
           : notification,
       ),
+    );
+  }, []);
+  const deleteNotification = useCallback(async (notificationId) => {
+    await api(`/notifications/${notificationId}`, { method: "DELETE" });
+    setNotifications((current) =>
+      current.filter((notification) => notification.id !== notificationId),
     );
   }, []);
   const fetchUsers = useCallback(async () => api("/users"), []);
@@ -483,6 +492,7 @@ export function ArchiveProvider({ children }) {
       notifications,
       fetchNotifications,
       markNotificationRead,
+      deleteNotification,
       manageRecord,
       toggleLike,
       toggleSave,
@@ -522,6 +532,7 @@ export function ArchiveProvider({ children }) {
       notifications,
       fetchNotifications,
       markNotificationRead,
+      deleteNotification,
       manageRecord,
       approveRecipe,
       canSeeReview,

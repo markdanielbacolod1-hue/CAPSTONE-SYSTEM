@@ -331,6 +331,7 @@ export function RecipeDetail({ recipe: initialRecipe, onClose, onRequestSignIn }
                               recipe.id,
                               recipe.visibility === "Public" ? "Private" : "Public",
                             );
+                            setVisibilityError("");
                           } catch (error) {
                             setVisibilityError(error.message || "Could not update visibility.");
                           } finally {

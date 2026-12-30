@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LayoutDashboardIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import { BrandMark } from "./BrandMark";
-const LOGOUT_HOLD_DURATION_MS = 3000;
+const LOGOUT_HOLD_DURATION_MS = 1500;
 export function TopBar({
   view,
   signedIn,
@@ -139,7 +139,7 @@ export function TopBar({
                 role="tooltip"
                 className="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg bg-white px-3 py-2 text-xs font-bold text-black opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
               >
-                hold 3 seconds to log out
+                hold 1.5 seconds to log out
               </span>
             </span>
           </div>

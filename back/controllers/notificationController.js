@@ -27,3 +27,14 @@ exports.markRead = asyncHandler(async (req, res) => {
   }
   res.json({ message: "Notification marked as read." });
 });
+
+exports.remove = asyncHandler(async (req, res) => {
+  const [result] = await pool.execute(
+    "DELETE FROM notification WHERE NotificationID = ? AND UserID = ?",
+    [req.params.id, req.user.UserID],
+  );
+  if (!result.affectedRows) {
+    return res.status(404).json({ message: "Notification not found." });
+  }
+  res.json({ message: "Notification deleted." });
+});

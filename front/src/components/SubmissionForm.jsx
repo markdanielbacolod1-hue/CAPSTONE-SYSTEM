@@ -57,6 +57,7 @@ export function SubmissionForm({ onSubmitted }) {
   const [originalRecipeId, setOriginalRecipeId] = useState(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState("");
+  const [fileError, setFileError] = useState("");
   const prep = Math.max(0, Number(prepTime) || 0);
   const cook = Math.max(0, Number(cookTime) || 0);
   const ingredientNames = ingredients.map((row) => row.name).filter((name) => name.trim());
@@ -82,6 +83,7 @@ export function SubmissionForm({ onSubmitted }) {
   }
   const pickFile = (setter) => (event) => {
     const file = event.target.files?.[0];
+    setFileError("");
     if (!file) return setter(null);
     const isPhoto = file.type.startsWith("image/");
     const valid = isPhoto
@@ -93,7 +95,7 @@ export function SubmissionForm({ onSubmitted }) {
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setError("Each uploaded file must be 10 MB or smaller.");
+      setFileError(`${isPhoto ? "Dish photo" : "Recipe PDF"} must be 10 MB or smaller.`);
       event.target.value = "";
       return;
     }
@@ -117,6 +119,7 @@ export function SubmissionForm({ onSubmitted }) {
     setOriginalRecipeId(null);
     setAcknowledged(false);
     setError("");
+    setFileError("");
   };
   const [submitting, setSubmitting] = useState(false);
   const submit = async (event) => {
@@ -334,6 +337,14 @@ export function SubmissionForm({ onSubmitted }) {
             file={pdf}
             onChange={pickFile(setPdf)}
           />
+          {fileError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700 sm:col-span-2"
+            >
+              {fileError}
+            </p>
+          )}
         </div>
       </FormSection>
 
