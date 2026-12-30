@@ -148,8 +148,8 @@ export function Dashboard({ role, onOpenRecipe }) {
               title={student ? "My submissions" : "Recipe reviews"}
               caption={
                 student
-                  ? "Every output you have submitted, with its review status and remarks."
-                  : "Approve or reject student submissions, then grade the approved work."
+                  ? "Every output you have submitted."
+                  : "Approve or reject student submissions."
               }
               source={student ? mine : recipes}
               visibility="all"
@@ -229,11 +229,9 @@ function getNavigation(role) {
       label: role === "student" ? "My submissions" : "Recipe reviews",
       icon: ClipboardListIcon,
     },
-    {
-      id: "submit",
-      label: role === "student" ? "Submit output" : "Student management",
-      icon: role === "student" ? FilePlus2Icon : UsersRoundIcon,
-    },
+    ...(role === "student"
+      ? [{ id: "submit", label: "Submit output", icon: FilePlus2Icon }]
+      : []),
     ...(role === "student" ? [{ id: "saved", label: "Saved recipes", icon: BookmarkIcon }] : []),
   ];
 }

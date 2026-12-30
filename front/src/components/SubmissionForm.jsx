@@ -163,7 +163,7 @@ export function SubmissionForm({ onSubmitted }) {
         <div>
           <h2 className="text-xl font-black">New lab output submission</h2>
           <p className="text-sm text-neutral-600">
-            Share your recipe for faculty review. Public recipes appear in the archive only after approval.
+            Share your recipe for faculty review.
           </p>
         </div>
         <p className="rounded-lg bg-[#fff4f7] px-3 py-2 text-xs">
